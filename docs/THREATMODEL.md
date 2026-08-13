@@ -82,7 +82,8 @@ valid payment into a refusal.
 ## Key handling
 
 Long-lived operational secrets belong in the deployment secret store, never in
-Compose files or Git. `STELLAR_*_CHANNEL_SECRETS` and `STELLAR_*_FEE_SECRET`
+Compose files or Git. `STELLAR_*_CHANNEL_SECRETS`, `STELLAR_*_FEE_SECRET`, and
+`STELLAR_*_UPTO_SPENDER_SECRET`
 are signing authority and must be independently rotated and access-controlled.
 The testnet setup creates throwaway keys only in ignored
 `e2e/.testnet-keys.env` with mode `0600`; scripts never print those values.
@@ -124,6 +125,53 @@ same hash. Explicit
 from transport loss or polling timeout. Async-local context isolates
 simultaneous settlements and enabled networks; unrelated HTTP calls pass
 through unchanged.
+
+### Upto allowance mode
+
+Allowance mode is a deliberately weaker, contract-free v1. The payer signs one
+SEP-41 `approve(payer, spender, MAX, expiration_ledger)` authorization. The
+facilitator first submits that approval and waits for `SUCCESS`, durably records
+`approved`, then simulates and submits a separate
+`transfer_from(spender, payer, payTo, actual)`. Soroban permits exactly one
+host-function operation per smart-contract transaction, so this flow is not
+failure-atomic. It normally costs two facilitator-paid network fees and takes
+about two ledgers.
+
+MAX, the spender, expiration ledger, and approval nonce are on-chain. Recipient
+binding, single settlement, and Unix `validAfter` are not: they are enforced by
+this service and PostgreSQL. A malicious facilitator controlling the advertised
+spender can therefore:
+
+1. send up to MAX to any recipient before expiration because `payTo` is absent
+   from the signed approval;
+2. call `transfer_from` again against the `MAX - actual` residue even though our
+   store returns only one recorded settlement; and
+3. leave the full allowance live until `expiration_ledger` when tx1 succeeds but
+   tx2 fails.
+
+The third weakness adds no new capability to a malicious facilitator beyond the
+first two: the residue is spendable only by that same spender, which could
+already redirect or repeatedly spend up to MAX. It does increase exposure after
+an honest partial failure. A confirmed `approved` retry never submits approval
+again; it checks that the live allowance is still exactly MAX and retries only
+tx2. An ambiguous transfer remains quarantined; proven absence returns to
+`approved`, confirmed failure is terminal, and confirmed success records the
+actual amount and transfer hash.
+
+The resource server is also inside this off-chain trust boundary. Since neither
+`payTo` nor `validAfter` is in the Soroban auth preimage, a malicious server can
+rewrite accepted plus outer `payTo` after the client signs, or move
+`validAfter` earlier, and a compliant facilitator cannot detect the rewrite.
+The signed asset, spender, MAX, nonce, and expiration ledger cannot be changed.
+Clients must therefore authenticate and trust the resource-server origin for
+recipient/start-time fidelity; checking `/supported` does not cure this gap.
+
+Clients are required to use short deadlines, right-size MAX for one request, and
+verify the spender against both the selected `/supported` kind and its network
+signer list before signing. Those controls reduce exposure; they do not create
+cryptographic recipient binding or on-chain single settlement. Phase-2 escrow
+is the fix for all three gaps: a recipient-bound, single-use voucher makes
+capture/void failure-atomic in one contract invocation.
 
 ## Catalog poisoning
 

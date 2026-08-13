@@ -7,7 +7,24 @@ import {
 import { x402Facilitator } from "@x402/core/facilitator";
 import { createEd25519Signer } from "@x402/stellar";
 import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
-import { Networks } from "@stellar/stellar-sdk";
+import {
+  Address,
+  Asset,
+  BASE_FEE,
+  Contract,
+  Networks,
+  TransactionBuilder,
+  scValToNative,
+} from "@stellar/stellar-sdk";
+import { Api, Server as StellarRpcServer } from "@stellar/stellar-sdk/rpc";
+import {
+  UptoStellarFacilitator,
+  type UptoHorizon,
+  type UptoRpc,
+  type UptoSettlementContext,
+  type UptoSettlementResponse,
+  type UptoVerifyResponse,
+} from "@codestrux/upto-stellar";
 import { NETWORKS, parseUnits } from "x402-stellar-kit";
 import { REASON, reason as normalizeRejectionReason } from "./reasons.js";
 import { withRpcSubmissionObserver } from "./submission-observer.js";
@@ -26,6 +43,9 @@ import {
 
 export type StellarNetwork = "stellar:testnet" | "stellar:pubnet";
 
+const networkPassphrase = (network: StellarNetwork): string =>
+  network === "stellar:testnet" ? Networks.TESTNET : Networks.PUBLIC;
+
 export interface UpstreamScheme {
   verify(payload: unknown, requirements: unknown): Promise<VerifyResponse>;
   settle(payload: unknown, requirements: unknown): Promise<UpstreamSettleResponse>;
@@ -40,14 +60,30 @@ export interface UpstreamSettleResponse {
   [key: string]: unknown;
 }
 
+export interface UptoScheme {
+  verify(
+    payload: unknown,
+    requirements: unknown,
+    options?: Readonly<{ phase?: "verify" | "settle"; approved?: boolean }>,
+  ): Promise<UptoVerifyResponse>;
+  settle(
+    payload: unknown,
+    requirements: unknown,
+    context: UptoSettlementContext,
+  ): Promise<UptoSettlementResponse>;
+}
+
 export type SettlementContext = SettlementExecutionContext;
 
 export interface SupportedKindsResponse {
   kinds: Array<{
     x402Version: 2;
-    scheme: "exact";
+    scheme: "exact" | "upto";
     network: StellarNetwork;
-    extra: { areFeesSponsored: true };
+    extra: {
+      areFeesSponsored: true;
+      upto?: { mode: "allowance"; spender: string };
+    };
   }>;
   signers: Record<"stellar:*", string[]>;
 }
@@ -69,6 +105,7 @@ export interface NetworkEngineOptions<TSigner extends ChannelSigner = ChannelSig
   rpcClient?: RpcClient;
   horizonClient?: HorizonClient;
   quarantinePollMs?: number;
+  upto?: Readonly<{ signer: ChannelSigner; scheme: UptoScheme }>;
 }
 
 export interface StellarNetworkEngineOptions {
@@ -82,6 +119,7 @@ export interface StellarNetworkEngineOptions {
   binding?: BindingHookDependencies;
   kitBindingMode?: "off" | "observe" | "enforce";
   fetchLike?: typeof fetch;
+  uptoSpenderSecret?: string;
 }
 
 class SubmissionPersistenceError extends Error {
@@ -134,6 +172,57 @@ export class HorizonClient implements ChannelHealthReader {
       : "0";
     if (!total) throw new Error("horizon asset balance missing");
     return parseUnits(total) - parseUnits(selling);
+  }
+
+  /** Resolve a classic trustline by its deterministic SAC contract id. */
+  async assetPosition(
+    address: string,
+    sac: string,
+    network: StellarNetwork,
+  ): Promise<Awaited<ReturnType<UptoHorizon["assetPosition"]>>> {
+    const account = await this.account(address);
+    const balances = Array.isArray(account.balances) ? account.balances : [];
+    const selected = balances.find((candidate) => {
+      if (candidate === null || typeof candidate !== "object" || Array.isArray(candidate)) return false;
+      const balance = candidate as Record<string, unknown>;
+      let classic: Asset;
+      if (balance.asset_type === "native") {
+        classic = Asset.native();
+      } else if (typeof balance.asset_code === "string" && typeof balance.asset_issuer === "string") {
+        classic = new Asset(balance.asset_code, balance.asset_issuer);
+      } else {
+        return false;
+      }
+      return classic.contractId(networkPassphrase(network)) === sac;
+    }) as Record<string, unknown> | undefined;
+    if (!selected || typeof selected.balance !== "string") {
+      return { trustline: false, available: 0n, receivingCapacity: 0n };
+    }
+    const native = selected.asset_type === "native";
+    const authorized = native || selected.is_authorized === true;
+    const balance = parseUnits(selected.balance);
+    const selling = typeof selected.selling_liabilities === "string"
+      ? parseUnits(selected.selling_liabilities)
+      : 0n;
+    const available = balance > selling ? balance - selling : 0n;
+    if (native) {
+      return {
+        trustline: true,
+        available,
+        receivingCapacity: (1n << 127n) - 1n,
+      };
+    }
+    if (typeof selected.limit !== "string") throw new Error("horizon trustline limit missing");
+    const limit = parseUnits(selected.limit);
+    const buying = typeof selected.buying_liabilities === "string"
+      ? parseUnits(selected.buying_liabilities)
+      : 0n;
+    const used = balance + buying;
+    return {
+      trustline: authorized,
+      available: authorized ? available : 0n,
+      receivingCapacity: authorized && limit > used ? limit - used : 0n,
+    };
   }
 
   async latestLedgers(): Promise<{ history: number; core: number }> {
@@ -233,6 +322,70 @@ export class RpcClient {
   }
 }
 
+/** SDK-backed Soroban dependency surface for allowance verification and settlement. */
+export class StellarUptoRpc implements UptoRpc {
+  readonly #server: StellarRpcServer;
+
+  constructor(
+    rpcUrl: string,
+    readonly network: StellarNetwork,
+    readonly spender: string,
+  ) {
+    this.#server = new StellarRpcServer(rpcUrl, {
+      allowHttp: new URL(rpcUrl).protocol === "http:",
+      timeout: 60_000,
+    });
+  }
+
+  getLatestLedger() {
+    return this.#server.getLatestLedger();
+  }
+
+  getAccount(address: string) {
+    return this.#server.getAccount(address);
+  }
+
+  simulateTransaction(transaction: Parameters<UptoRpc["simulateTransaction"]>[0]) {
+    return this.#server.simulateTransaction(transaction);
+  }
+
+  sendTransaction(transaction: Parameters<UptoRpc["sendTransaction"]>[0]) {
+    return this.#server.sendTransaction(transaction);
+  }
+
+  getTransaction(hash: string) {
+    return this.#server.getTransaction(hash);
+  }
+
+  async allowance(asset: string, payer: string, spender: string): Promise<bigint> {
+    if (spender !== this.spender) throw new Error("unexpected allowance spender");
+    const source = await this.#server.getAccount(this.spender);
+    const transaction = new TransactionBuilder(source, {
+      fee: BASE_FEE,
+      networkPassphrase: networkPassphrase(this.network),
+    })
+      .addOperation(new Contract(asset).call(
+        "allowance",
+        Address.fromString(payer).toScVal(),
+        Address.fromString(spender).toScVal(),
+      ))
+      .setTimeout(30)
+      .build();
+    const simulation = await this.#server.simulateTransaction(transaction);
+    if (!Api.isSimulationSuccess(simulation) || !simulation.result) {
+      throw new Error("allowance simulation failed");
+    }
+    const native = scValToNative(simulation.result.retval) as unknown;
+    const allowance = typeof native === "bigint"
+      ? native
+      : typeof native === "number" && Number.isSafeInteger(native)
+        ? BigInt(native)
+        : undefined;
+    if (allowance === undefined || allowance < 0n) throw new Error("allowance result malformed");
+    return allowance;
+  }
+}
+
 function rpcCloseTimeMs(value: unknown): number | undefined {
   const numeric = typeof value === "number"
     ? value
@@ -262,6 +415,7 @@ export function createStellarNetworkEngine(options: StellarNetworkEngineOptions)
     binding,
     kitBindingMode,
     fetchLike,
+    uptoSpenderSecret,
   } = options;
   const horizon = new HorizonClient(horizonUrl, fetchLike);
   const rpc = new RpcClient(rpcUrl, fetchLike);
@@ -271,6 +425,34 @@ export function createStellarNetworkEngine(options: StellarNetworkEngineOptions)
     createEd25519Signer(secret, network));
   const feeSigner = feeSecret
     ? createEd25519Signer(feeSecret, network)
+    : undefined;
+  const uptoSigner = uptoSpenderSecret
+    ? createEd25519Signer(uptoSpenderSecret, network)
+    : undefined;
+  const uptoRpc = uptoSigner
+    ? new StellarUptoRpc(rpcUrl, network, uptoSigner.address)
+    : undefined;
+  const uptoScheme = uptoSigner && uptoRpc
+    ? new UptoStellarFacilitator({
+        network,
+        spender: uptoSigner,
+        feeSigner,
+        rpc: uptoRpc,
+        horizon: {
+          latestLedger: async () => {
+            const { history, core } = await horizon.latestLedgers();
+            return Math.min(history, core);
+          },
+          assetPosition: (address, sac) => horizon.assetPosition(address, sac, network),
+        },
+        facilitatorAddresses: channelSigners.map(({ address }) => address),
+        observeSubmission: (callbacks, operation) => withRpcSubmissionObserver(
+          rpcUrl,
+          networkPassphrase(network),
+          callbacks,
+          operation,
+        ),
+      })
     : undefined;
   return new NetworkEngine({
     network,
@@ -290,6 +472,9 @@ export function createStellarNetworkEngine(options: StellarNetworkEngineOptions)
       : undefined),
     horizonClient: horizon,
     rpcClient: rpc,
+    ...(uptoSigner && uptoScheme
+      ? { upto: { signer: uptoSigner, scheme: uptoScheme } }
+      : {}),
     schemeFactory: (signers, feeBumpSigner) => {
       // The upstream verifier's unsafe-source/auth checks use its normal
       // signer set. Include a distinct fee-bump key there too, while the
@@ -324,9 +509,12 @@ export class NetworkEngine<TSigner extends ChannelSigner = ChannelSigner> {
   readonly pool: ChannelPool<TSigner>;
   readonly rpc?: RpcClient;
   readonly horizon?: HorizonClient;
+  readonly uptoPool?: ChannelPool<ChannelSigner>;
   readonly #channelSigners: readonly TSigner[];
   readonly #feeSigner?: TSigner;
   readonly #verifyScheme: UpstreamScheme;
+  readonly #uptoScheme?: UptoScheme;
+  readonly #uptoSigner?: ChannelSigner;
   readonly #schemeFactory: NetworkEngineOptions<TSigner>["schemeFactory"];
   readonly #healthReader: ChannelHealthReader;
   readonly #binding?: BindingHookDependencies;
@@ -348,6 +536,11 @@ export class NetworkEngine<TSigner extends ChannelSigner = ChannelSigner> {
     this.#reasonNormalizer = options.reasonNormalizer;
     this.#quarantinePollMs = options.quarantinePollMs ?? 1_000;
     this.pool = new ChannelPool(this.#channelSigners);
+    this.#uptoScheme = options.upto?.scheme;
+    this.#uptoSigner = options.upto?.signer;
+    this.uptoPool = options.upto
+      ? new ChannelPool([options.upto.signer])
+      : undefined;
     // Verification never leases a settlement channel, so this multi-signer
     // scheme is safe and has no sequence-number consequence.
     this.#verifyScheme = this.#schemeFactory(this.#channelSigners, this.#feeSigner);
@@ -361,9 +554,21 @@ export class NetworkEngine<TSigner extends ChannelSigner = ChannelSigner> {
     return `NetworkEngine(${this.network})`;
   }
 
-  async verify(payload: unknown, requirements: unknown): Promise<VerifyResponse> {
+  async verify(
+    payload: unknown,
+    requirements: unknown,
+    options: Readonly<{ phase?: "verify" | "settle"; approved?: boolean }> = {},
+  ): Promise<VerifyResponse> {
     if (this.authenticationUnavailable()) {
       return { isValid: false, invalidReason: authFailure };
+    }
+    if (this.schemeOf(requirements, payload) === "upto") {
+      if (!this.#uptoScheme) return { isValid: false, invalidReason: REASON.INVALID_SCHEME };
+      try {
+        return this.normalizeVerify(await this.#uptoScheme.verify(payload, requirements, options));
+      } catch (error) {
+        return { isValid: false, invalidReason: this.normalizeReason(error, "verification") };
+      }
     }
     const runUpstream = () => this.pool.verify(() => this.#verifyScheme.verify(payload, requirements));
     try {
@@ -386,6 +591,9 @@ export class NetworkEngine<TSigner extends ChannelSigner = ChannelSigner> {
   ): Promise<UpstreamSettleResponse> {
     const network = this.networkOf(requirements, payload);
     if (this.authenticationUnavailable()) return this.settleFailure(network, authFailure);
+    if (this.schemeOf(requirements, payload) === "upto") {
+      return this.#settleUpto(payload, requirements, context, network);
+    }
 
     if (this.#binding) {
       const bindingFailure = await bindingFailureForSettle(
@@ -459,9 +667,14 @@ export class NetworkEngine<TSigner extends ChannelSigner = ChannelSigner> {
     evidence: SubmissionEvidence,
     reconcile: (status: Exclude<ChainTransactionStatus, "indeterminate">) => Promise<void>,
   ): boolean {
-    const lease = this.pool.leaseFor(evidence.source);
-    if (!lease) return false;
-    this.#startQuarantine(lease, evidence, reconcile);
+    const exactLease = this.pool.leaseFor(evidence.source);
+    if (exactLease) {
+      this.#startQuarantine(exactLease, evidence, reconcile);
+      return true;
+    }
+    const uptoLease = this.uptoPool?.leaseFor(evidence.source);
+    if (!uptoLease) return false;
+    this.#startQuarantine(uptoLease, evidence, reconcile);
     return true;
   }
 
@@ -469,8 +682,24 @@ export class NetworkEngine<TSigner extends ChannelSigner = ChannelSigner> {
     if (this.authenticationUnavailable()) return { error: authFailure };
     const signers = this.#channelSigners.map((signer) => signer.address);
     if (this.#feeSigner && !signers.includes(this.#feeSigner.address)) signers.push(this.#feeSigner.address);
+    const kinds: SupportedKindsResponse["kinds"] = [
+      { x402Version: 2, scheme: "exact", network: this.network, extra: { areFeesSponsored: true } },
+    ];
+    const uptoSigner = this.#uptoSigner?.address;
+    if (uptoSigner) {
+      kinds.push({
+        x402Version: 2,
+        scheme: "upto",
+        network: this.network,
+        extra: {
+          areFeesSponsored: true,
+          upto: { mode: "allowance", spender: uptoSigner },
+        },
+      });
+      if (!signers.includes(uptoSigner)) signers.push(uptoSigner);
+    }
     return {
-      kinds: [{ x402Version: 2, scheme: "exact", network: this.network, extra: { areFeesSponsored: true } }],
+      kinds,
       signers: { "stellar:*": signers },
     };
   }
@@ -479,7 +708,8 @@ export class NetworkEngine<TSigner extends ChannelSigner = ChannelSigner> {
     const channelsPromise = this.pool.health(this.#healthReader);
     const rpcPromise = this.rpc?.latestLedger();
     const horizonPromise = this.horizon?.latestLedgers();
-    const [channels, rpcResult, horizonResult] = await Promise.all([
+    const uptoPromise = this.uptoPool?.health(this.#healthReader);
+    const [channels, rpcResult, horizonResult, uptoChannels] = await Promise.all([
       channelsPromise,
       rpcPromise
         ? rpcPromise.then((ledger) => ({ ok: true as const, ledger })).catch(() => ({ ok: false as const }))
@@ -487,6 +717,7 @@ export class NetworkEngine<TSigner extends ChannelSigner = ChannelSigner> {
       horizonPromise
         ? horizonPromise.then((ledgers) => ({ ok: true as const, ledgers })).catch(() => ({ ok: false as const }))
         : Promise.resolve({ ok: false as const }),
+      uptoPromise ?? Promise.resolve(undefined),
     ]);
     const ledgerDrift = rpcResult.ok && horizonResult.ok
       ? Math.max(
@@ -500,15 +731,67 @@ export class NetworkEngine<TSigner extends ChannelSigner = ChannelSigner> {
       horizon: horizonResult.ok ? "ok" as const : "error" as const,
       ledgerDrift,
       channels,
+      ...(uptoChannels === undefined ? {} : { uptoSpender: uptoChannels[0] }),
     };
+  }
+
+  async #settleUpto(
+    payload: unknown,
+    requirements: unknown,
+    context: SettlementContext | undefined,
+    network: string,
+  ): Promise<UpstreamSettleResponse> {
+    const scheme = this.#uptoScheme;
+    const pool = this.uptoPool;
+    if (!scheme || !pool) return this.settleFailure(network, REASON.INVALID_SCHEME);
+    if (!context) return this.settleFailure(network, REASON.UNEXPECTED_SETTLE_ERROR);
+    let lease: ChannelLease<ChannelSigner> | undefined;
+    let evidence: SubmissionEvidence | undefined;
+    let terminal: "success" | "failed" | "rejected" | undefined;
+    try {
+      lease = await pool.lease();
+      const result = await scheme.settle(payload, requirements, {
+        phase: context.phase,
+        ...(context.approvalTransaction === undefined
+          ? {}
+          : { approvalTransaction: context.approvalTransaction }),
+        recordSubmitted: async (submitted) => {
+          await context.recordSubmitted(submitted);
+          evidence = submitted;
+          terminal = undefined;
+        },
+        recordApproved: async (approval) => {
+          await context.recordApproved(approval);
+          evidence = undefined;
+          terminal = undefined;
+        },
+        recordTerminal: (status) => {
+          terminal = status;
+          context.recordTerminal(status);
+        },
+      });
+      if (evidence && terminal === undefined && result.success !== true) {
+        this.#startQuarantine(lease, evidence, context.reconcileSubmitted);
+        lease = undefined;
+      }
+      return result;
+    } catch (error) {
+      if (lease && evidence && terminal === undefined) {
+        this.#startQuarantine(lease, evidence, context.reconcileSubmitted);
+        lease = undefined;
+      }
+      return this.settleFailure(network, this.normalizeReason(error, "settlement"));
+    } finally {
+      lease?.release();
+    }
   }
 
   private authenticationUnavailable(): boolean {
     return this.#requireApiKey;
   }
 
-  #startQuarantine(
-    lease: ChannelLease<TSigner>,
+  #startQuarantine<T extends ChannelSigner>(
+    lease: ChannelLease<T>,
     evidence: SubmissionEvidence,
     reconcile: (status: Exclude<ChainTransactionStatus, "indeterminate">) => Promise<void>,
   ): void {
@@ -592,6 +875,12 @@ export class NetworkEngine<TSigner extends ChannelSigner = ChannelSigner> {
     if (typeof requirementsNetwork === "string") return requirementsNetwork;
     const acceptedNetwork = asRecord(asRecord(payload).accepted).network;
     return typeof acceptedNetwork === "string" ? acceptedNetwork : this.network;
+  }
+
+  private schemeOf(requirements: unknown, payload: unknown): unknown {
+    const requirementsScheme = asRecord(requirements).scheme;
+    if (typeof requirementsScheme === "string") return requirementsScheme;
+    return asRecord(asRecord(payload).accepted).scheme;
   }
 
   private settleFailure(network: string, errorReason: string): UpstreamSettleResponse {

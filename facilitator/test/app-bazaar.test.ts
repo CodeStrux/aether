@@ -105,6 +105,51 @@ function post(path: string, requestBody: unknown): Request {
 }
 
 describe("Bazaar app integration", () => {
+  it("catalogs the Bazaar extension identically for upto settlement", async () => {
+    const selected = engine();
+    selected.settle = vi.fn(async () => ({
+      success: true,
+      transaction: "f".repeat(64),
+      network: "stellar:testnet",
+      payer: "Gbuyer",
+      amount: "37",
+    }));
+    const selectedCatalog = catalog();
+    const uptoAccepted = {
+      ...requirements,
+      scheme: "upto",
+      amount: "100",
+      extra: {
+        areFeesSponsored: true,
+        upto: {
+          mode: "allowance",
+          spender: "GSPENDER",
+          validAfter: 1_786_500_000,
+          deadline: 1_786_500_060,
+        },
+      },
+    };
+    const uptoRequirements = { ...uptoAccepted, amount: "37" };
+    const uptoPayload = { ...paymentPayload, accepted: uptoAccepted };
+    const response = await createApp({
+      engines: [selected],
+      catalog: selectedCatalog,
+      settlementStore: settlementStore(),
+      replayKey: () => "auth",
+    }).fetch(post("/settle", {
+      x402Version: 2,
+      paymentPayload: uptoPayload,
+      paymentRequirements: uptoRequirements,
+    }));
+
+    await expect(response.json()).resolves.toMatchObject({ success: true, amount: "37" });
+    expect(selectedCatalog.catalog).toHaveBeenCalledWith(
+      uptoPayload,
+      uptoRequirements,
+      "f".repeat(64),
+    );
+  });
+
   it("validates on verify, writes nothing, and reports processing", async () => {
     const selectedCatalog = catalog();
     const response = await createApp({ engines: [engine()], catalog: selectedCatalog }).fetch(

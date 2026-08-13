@@ -11,18 +11,22 @@ COMPOSE="$ROOT/scripts/compose.sh"
 
 load_local_testnet_signers() {
   local keys_file="$ROOT/e2e/.testnet-keys.env"
-  local channels fee
+  local channels fee upto
   [ -f "$keys_file" ] || return 0
   [ ! -L "$keys_file" ] || die "refusing symlinked testnet key file"
   [ "$(stat -c '%a' "$keys_file")" = "600" ] ||
     die "e2e/.testnet-keys.env permissions must be 0600"
-  grep -Eqv '^(CLIENT|SERVER|SPARE|FACILITATOR)_STELLAR_(PRIVATE_KEY|ADDRESS)=[A-Za-z0-9]+$|^CLIENT_(EVM|SVM)_PRIVATE_KEY=[A-Za-z0-9]+$|^STELLAR_TESTNET_(CHANNEL_SECRETS|CHANNEL_ADDRESSES)=[A-Za-z0-9,]+$|^STELLAR_TESTNET_FEE_(SECRET|ADDRESS)=[A-Za-z0-9]+$|^PLAY_(ISSUER_PRIVATE_KEY|ISSUER_ADDRESS|SAC_CONTRACT)=[A-Za-z0-9]+$|^$' "$keys_file" &&
+  grep -Eqv '^(CLIENT|SERVER|SPARE|FACILITATOR)_STELLAR_(PRIVATE_KEY|ADDRESS)=[A-Za-z0-9]+$|^CLIENT_(EVM|SVM)_PRIVATE_KEY=[A-Za-z0-9]+$|^STELLAR_TESTNET_(CHANNEL_SECRETS|CHANNEL_ADDRESSES)=[A-Za-z0-9,]+$|^STELLAR_TESTNET_(FEE|UPTO_SPENDER)_(SECRET|ADDRESS)=[A-Za-z0-9]+$|^PLAY_(ISSUER_PRIVATE_KEY|ISSUER_ADDRESS|SAC_CONTRACT)=[A-Za-z0-9]+$|^$' "$keys_file" &&
     die "refusing unexpected testnet key-file syntax"
   channels="$(awk -F= '$1 == "STELLAR_TESTNET_CHANNEL_SECRETS" { print substr($0, index($0, "=") + 1) }' "$keys_file")"
   fee="$(awk -F= '$1 == "STELLAR_TESTNET_FEE_SECRET" { print substr($0, index($0, "=") + 1) }' "$keys_file")"
+  upto="$(awk -F= '$1 == "STELLAR_TESTNET_UPTO_SPENDER_SECRET" { print substr($0, index($0, "=") + 1) }' "$keys_file")"
+  [ -n "$upto" ] || upto="$(awk -F= '$1 == "FACILITATOR_STELLAR_PRIVATE_KEY" { print substr($0, index($0, "=") + 1) }' "$keys_file")"
   [ -n "$channels" ] || die "testnet key file has no channel secrets"
   export STELLAR_TESTNET_CHANNEL_SECRETS="${STELLAR_TESTNET_CHANNEL_SECRETS:-$channels}"
   export STELLAR_TESTNET_FEE_SECRET="${STELLAR_TESTNET_FEE_SECRET:-$fee}"
+  export STELLAR_TESTNET_UPTO_SPENDER_SECRET="${STELLAR_TESTNET_UPTO_SPENDER_SECRET:-$upto}"
+  export UPTO_ENABLED_NETWORKS="${UPTO_ENABLED_NETWORKS:-testnet}"
 }
 
 wait_for_postgres() {
@@ -80,7 +84,9 @@ case "${1:-up}" in
     # Compose has already interpolated the signer environment. Do not pass
     # private keys to unrelated host-side npm/build/migration processes.
     unset STELLAR_TESTNET_CHANNEL_SECRETS STELLAR_TESTNET_FEE_SECRET
+    unset STELLAR_TESTNET_UPTO_SPENDER_SECRET UPTO_ENABLED_NETWORKS
     unset STELLAR_PUBNET_CHANNEL_SECRETS STELLAR_PUBNET_FEE_SECRET
+    unset STELLAR_PUBNET_UPTO_SPENDER_SECRET
     wait_for_postgres
     say "installing facilitator dependencies"
     (cd "$ROOT/facilitator" && npm ci --ignore-scripts)

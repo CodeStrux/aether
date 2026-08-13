@@ -6,13 +6,15 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc",
+    "build:upto": "npm --prefix ../upto-stellar ci --ignore-scripts && npm --prefix ../upto-stellar run build",
+    "build": "npm run build:upto && tsc",
     "test": "vitest run",
     "verify": "npm run build && npm run test",
     "start": "node dist/main.js",
     "migrate": "node dist/db/migrate.js"
   },
   "dependencies": {
+    "@codestrux/upto-stellar": "file:../upto-stellar",
     "@hono/node-server": "2.1.0",
     "@x402/core": "2.22.0",
     "@x402/stellar": "2.22.0",

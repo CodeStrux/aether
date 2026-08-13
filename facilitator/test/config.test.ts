@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ConfigError, parseConfig, redactSecrets } from "../src/config.js";
 
 const secret = `S${"A".repeat(55)}`;
+const spenderSecret = `S${"B".repeat(55)}`;
 
 describe("parseConfig", () => {
   it("uses safe testnet defaults while keeping each network configuration isolated", () => {
@@ -47,6 +48,46 @@ describe("parseConfig", () => {
       STELLAR_TESTNET_FEE_SECRET: "",
     });
     expect(config.networks.testnet?.feeSecret).toBeUndefined();
+  });
+
+  it("keeps upto disabled by default and enables only explicitly selected networks", () => {
+    const disabled = parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+    });
+    expect(disabled.uptoEnabledNetworks).toEqual([]);
+    expect(disabled.networks.testnet?.uptoSpenderSecret).toBeUndefined();
+
+    const enabled = parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      UPTO_ENABLED_NETWORKS: "testnet",
+      STELLAR_TESTNET_UPTO_SPENDER_SECRET: spenderSecret,
+    });
+    expect(enabled.uptoEnabledNetworks).toEqual(["testnet"]);
+    expect(enabled.networks.testnet?.uptoSpenderSecret).toBe(spenderSecret);
+  });
+
+  it.each([
+    ["missing spender", undefined, "STELLAR_TESTNET_UPTO_SPENDER_SECRET"],
+    ["invalid spender", "not-a-secret", "STELLAR_TESTNET_UPTO_SPENDER_SECRET"],
+    ["spender reused as a channel", secret, "STELLAR_TESTNET_UPTO_SPENDER_SECRET"],
+  ])("rejects %s when upto testnet is enabled", (_label, uptoSecret, variable) => {
+    expect(() => parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      UPTO_ENABLED_NETWORKS: "testnet",
+      ...(uptoSecret === undefined ? {} : { STELLAR_TESTNET_UPTO_SPENDER_SECRET: uptoSecret }),
+    })).toThrow(new ConfigError(variable));
+  });
+
+  it("rejects enabling upto for a network the facilitator does not serve", () => {
+    expect(() => parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      UPTO_ENABLED_NETWORKS: "pubnet",
+      STELLAR_PUBNET_UPTO_SPENDER_SECRET: spenderSecret,
+    })).toThrow(new ConfigError("UPTO_ENABLED_NETWORKS"));
   });
 
   it.each([

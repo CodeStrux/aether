@@ -9,11 +9,13 @@ export type NetworkConfig = Readonly<{
   horizonUrl: string;
   channelSecrets: readonly string[];
   feeSecret?: string;
+  uptoSpenderSecret?: string;
   requireApiKey: boolean;
 }>;
 
 export type AppConfig = Readonly<{
   networks: Partial<Record<NetworkName, NetworkConfig>>;
+  uptoEnabledNetworks: readonly NetworkName[];
   kitBindingMode: "off" | "observe" | "enforce";
   databaseUrl: string;
   port: number;
@@ -88,6 +90,7 @@ function publicEndpoint(value: string | undefined, variable: string): string {
 function networkConfig(
   name: NetworkName,
   env: Record<string, string | undefined>,
+  uptoEnabled: boolean,
 ): NetworkConfig {
   const prefix = `STELLAR_${name.toUpperCase()}`;
   const rpcDefault = name === "testnet" ? "https://soroban-testnet.stellar.org" : undefined;
@@ -101,6 +104,19 @@ function networkConfig(
   if (feeSecret !== undefined && !secretKey.test(feeSecret)) {
     throw new ConfigError(`${prefix}_FEE_SECRET`);
   }
+  const channelSecrets = commaList(env[`${prefix}_CHANNEL_SECRETS`], `${prefix}_CHANNEL_SECRETS`);
+  const uptoSpenderSecret = uptoEnabled
+    ? env[`${prefix}_UPTO_SPENDER_SECRET`]
+    : undefined;
+  if (
+    uptoEnabled &&
+    (
+      uptoSpenderSecret === undefined ||
+      !secretKey.test(uptoSpenderSecret) ||
+      channelSecrets.includes(uptoSpenderSecret) ||
+      uptoSpenderSecret === feeSecret
+    )
+  ) throw new ConfigError(`${prefix}_UPTO_SPENDER_SECRET`);
   return Object.freeze({
     network: `stellar:${name}`,
     rpcUrl: publicEndpoint(rpcUrl, `${prefix}_RPC_URL`),
@@ -108,8 +124,9 @@ function networkConfig(
       env[`${prefix}_HORIZON_URL`] ?? horizonDefault,
       `${prefix}_HORIZON_URL`,
     ),
-    channelSecrets: Object.freeze(commaList(env[`${prefix}_CHANNEL_SECRETS`], `${prefix}_CHANNEL_SECRETS`)),
+    channelSecrets: Object.freeze(channelSecrets),
     feeSecret,
+    ...(uptoSpenderSecret === undefined ? {} : { uptoSpenderSecret }),
     requireApiKey: parseVariable(
       asBoolean.default(name === "pubnet"),
       env[`${name.toUpperCase()}_REQUIRE_API_KEY`],
@@ -133,14 +150,29 @@ export function parseConfig(env: Record<string, string | undefined> = process.en
   ) as NetworkName[];
   if (new Set(selected).size !== selected.length) throw new ConfigError("FACILITATOR_NETWORKS");
 
+  const uptoEnabledNetworks = parseVariable(
+    z.string().default("").transform((value) =>
+      value.split(",").map((item) => item.trim()).filter(Boolean),
+    ).refine((values) => values.every((value) => networkNames.includes(value as NetworkName))),
+    env.UPTO_ENABLED_NETWORKS,
+    "UPTO_ENABLED_NETWORKS",
+  ) as NetworkName[];
+  if (
+    new Set(uptoEnabledNetworks).size !== uptoEnabledNetworks.length ||
+    uptoEnabledNetworks.some((name) => !selected.includes(name))
+  ) throw new ConfigError("UPTO_ENABLED_NETWORKS");
+
   const databaseUrl = parseVariable(z.url(), env.DATABASE_URL, "DATABASE_URL");
   if (!/^postgres(?:ql)?:/i.test(databaseUrl)) throw new ConfigError("DATABASE_URL");
 
   const networks: Partial<Record<NetworkName, NetworkConfig>> = {};
-  for (const name of selected) networks[name] = networkConfig(name, env);
+  for (const name of selected) {
+    networks[name] = networkConfig(name, env, uptoEnabledNetworks.includes(name));
+  }
 
   return Object.freeze({
     networks: Object.freeze(networks),
+    uptoEnabledNetworks: Object.freeze(uptoEnabledNetworks),
     kitBindingMode: parseVariable(
       z.enum(["off", "observe", "enforce"]).default("observe"),
       env.KIT_BINDING_MODE,

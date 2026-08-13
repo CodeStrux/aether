@@ -44,11 +44,16 @@ export type NetworkHealth = Readonly<{
   horizon: "ok" | "error";
   ledgerDrift: number | null;
   channels: ChannelHealth[];
+  uptoSpender?: ChannelHealth;
 }>;
 
 export interface AppEngine {
   readonly network: StellarNetwork;
-  verify(payload: unknown, requirements: unknown): Promise<VerifyResponse>;
+  verify(
+    payload: unknown,
+    requirements: unknown,
+    options?: Readonly<{ phase: "verify" | "settle"; approved?: boolean }>,
+  ): Promise<VerifyResponse>;
   settle(
     payload: unknown,
     requirements: unknown,
@@ -72,6 +77,7 @@ export interface AppSettlementStore {
   ): Promise<
     | { state: "absent" }
     | { state: "submitting" }
+    | { state: "approved"; approvalTransaction: string }
     | { state: "completed"; response: SettlementResult }
   >;
 }
@@ -89,7 +95,7 @@ type PaymentRequest = Readonly<{
   paymentPayload: Record<string, unknown>;
   catalogPayload: unknown;
   catalogOutcome?: CatalogOutcome;
-  paymentRequirements: Record<string, unknown> & { network: string };
+  paymentRequirements: Record<string, unknown> & { network: string; scheme: string };
 }>;
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
@@ -101,18 +107,42 @@ function fallbackNetwork(engines: ReadonlyMap<string, AppEngine>): StellarNetwor
   return engines.keys().next().value as StellarNetwork | undefined ?? "stellar:testnet";
 }
 
-function settleFailure(network: string, errorReason: RejectionReason): UpstreamSettleResponse {
-  return { success: false, transaction: "", network, errorReason };
+const uptoResponseAmount = (value: unknown): string =>
+  typeof value === "string" && /^(?:0|[1-9]\d*)$/u.test(value) ? value : "0";
+
+function settleFailure(
+  network: string,
+  errorReason: RejectionReason,
+  scheme?: unknown,
+  amount?: unknown,
+): UpstreamSettleResponse {
+  return {
+    success: false,
+    transaction: "",
+    network,
+    ...(scheme === "upto" ? { amount: uptoResponseAmount(amount) } : {}),
+    errorReason,
+  };
 }
 
 function normalizeSettlementResponse(
   response: SettlementResult,
   network: string,
+  scheme: string,
+  expectedAmount: unknown,
 ): SettlementResult {
+  const validUptoSuccess = scheme === "upto" &&
+    typeof expectedAmount === "string" &&
+    response.amount === expectedAmount &&
+    typeof response.payer === "string" &&
+    (
+      (/^[0-9a-f]{64}$/u.test(String(response.transaction)) && expectedAmount !== "0") ||
+      (response.transaction === "" && expectedAmount === "0")
+    );
   if (
     response.success === true &&
     typeof response.transaction === "string" &&
-    response.transaction.length > 0
+    (scheme === "upto" ? validUptoSuccess : response.transaction.length > 0)
   ) {
     return { ...response, success: true, transaction: response.transaction, network };
   }
@@ -121,6 +151,9 @@ function normalizeSettlementResponse(
     success: false,
     network,
     transaction: "",
+    ...(scheme === "upto"
+      ? { amount: uptoResponseAmount(expectedAmount) }
+      : {}),
     errorReason: normalizeReason(response.errorReason, "settlement"),
   };
 }
@@ -128,7 +161,18 @@ function normalizeSettlementResponse(
 function requirementsMatch(
   payload: Record<string, unknown>,
   requirements: Record<string, unknown>,
+  phase: "verify" | "settle",
 ): boolean {
+  const accepted = asRecord(payload.accepted);
+  if (
+    phase === "settle" &&
+    accepted?.scheme === "upto" &&
+    requirements.scheme === "upto"
+  ) {
+    const { amount: _acceptedAmount, ...acceptedRest } = accepted;
+    const { amount: _actualAmount, ...requirementsRest } = requirements;
+    return canonicalPayloadHash(acceptedRest) === canonicalPayloadHash(requirementsRest);
+  }
   return canonicalPayloadHash(payload.accepted) === canonicalPayloadHash(requirements);
 }
 
@@ -147,6 +191,8 @@ async function parsePaymentRequest(context: Context): Promise<
   | {
     reason: RejectionReason;
     network?: string;
+    scheme?: string;
+    amount?: string;
     catalogOutcome?: CatalogOutcome;
   }
 > {
@@ -164,22 +210,30 @@ async function parsePaymentRequest(context: Context): Promise<
   const network = typeof requirementsRecord?.network === "string"
     ? requirementsRecord.network
     : undefined;
+  const scheme = typeof requirementsRecord?.scheme === "string"
+    ? requirementsRecord.scheme
+    : undefined;
+  const amount = typeof requirementsRecord?.amount === "string"
+    ? requirementsRecord.amount
+    : undefined;
   if (record.x402Version === undefined) {
-    return { reason: REASON.INVALID_PAYLOAD, network, catalogOutcome };
+    return { reason: REASON.INVALID_PAYLOAD, network, scheme, amount, catalogOutcome };
   }
   if (record.x402Version !== 2) {
-    return { reason: REASON.INVALID_X402_VERSION, network, catalogOutcome };
+    return { reason: REASON.INVALID_X402_VERSION, network, scheme, amount, catalogOutcome };
   }
 
   const payload = PaymentPayloadV2Schema.safeParse(
     sanitizeBazaarPayloadForCore(record.paymentPayload),
   );
-  if (!payload.success) return { reason: REASON.INVALID_PAYLOAD, network, catalogOutcome };
+  if (!payload.success) {
+    return { reason: REASON.INVALID_PAYLOAD, network, scheme, amount, catalogOutcome };
+  }
   const requirements = PaymentRequirementsV2Schema.safeParse(record.paymentRequirements);
   if (!requirements.success) {
-    return { reason: REASON.INVALID_PAYMENT_REQUIREMENTS, network, catalogOutcome };
+    return { reason: REASON.INVALID_PAYMENT_REQUIREMENTS, network, scheme, amount, catalogOutcome };
   }
-  if (requirements.data.scheme !== "exact") {
+  if (requirements.data.scheme !== "exact" && requirements.data.scheme !== "upto") {
     return {
       reason: REASON.INVALID_SCHEME,
       network: requirements.data.network,
@@ -212,7 +266,22 @@ function paymentJson(
   value: Record<string, unknown>,
   outcome: CatalogOutcome | undefined,
 ): Response {
-  return withExtensionResponse(context.json(value), outcome);
+  const canonical = Object.fromEntries(
+    Object.entries(value)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => [key, canonicalWireValue(item)]),
+  );
+  return withExtensionResponse(context.json(canonical), outcome);
+}
+
+function canonicalWireValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalWireValue);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => [key, canonicalWireValue(item)]),
+  );
 }
 
 async function catalogSuccessfulSettlement(
@@ -339,7 +408,7 @@ export function createApp(deps: AppDependencies) {
         catalogOutcome,
       );
     }
-    if (!requirementsMatch(paymentPayload, paymentRequirements)) {
+    if (!requirementsMatch(paymentPayload, paymentRequirements, "verify")) {
       return paymentJson(
         context,
         {
@@ -374,7 +443,12 @@ export function createApp(deps: AppDependencies) {
     if ("reason" in parsed) {
       return paymentJson(
         context,
-        settleFailure(parsed.network ?? fallbackNetwork(engines), parsed.reason),
+        settleFailure(
+          parsed.network ?? fallbackNetwork(engines),
+          parsed.reason,
+          parsed.scheme,
+          parsed.amount,
+        ),
         parsed.catalogOutcome,
       );
     }
@@ -384,21 +458,31 @@ export function createApp(deps: AppDependencies) {
     if (!engine) {
       return paymentJson(
         context,
-        settleFailure(network, REASON.INVALID_NETWORK),
+        settleFailure(network, REASON.INVALID_NETWORK, paymentRequirements.scheme, paymentRequirements.amount),
         catalogOutcome,
       );
     }
-    if (!requirementsMatch(paymentPayload, paymentRequirements)) {
+    if (!requirementsMatch(paymentPayload, paymentRequirements, "settle")) {
       return paymentJson(
         context,
-        settleFailure(network, mismatchReason(paymentPayload, paymentRequirements)),
+        settleFailure(
+          network,
+          mismatchReason(paymentPayload, paymentRequirements),
+          paymentRequirements.scheme,
+          paymentRequirements.amount,
+        ),
         catalogOutcome,
       );
     }
     if (!deps.settlementStore) {
       return paymentJson(
         context,
-        settleFailure(network, REASON.UNEXPECTED_SETTLE_ERROR),
+        settleFailure(
+          network,
+          REASON.UNEXPECTED_SETTLE_ERROR,
+          paymentRequirements.scheme,
+          paymentRequirements.amount,
+        ),
         catalogOutcome,
       );
     }
@@ -428,22 +512,37 @@ export function createApp(deps: AppDependencies) {
         return paymentJson(context, response, outcome);
       }
 
+      const approved = existing?.state === "approved";
+
       // Verification is read-only. Run it before minting durable replay state
       // or consuming a bounded settlement channel so malformed unique nonces
       // cannot grow either resource.
-      const verified = await engine.verify(paymentPayload, paymentRequirements);
-      if (!verified.isValid) {
-        return paymentJson(
-          context,
-          {
-            ...settleFailure(
-              network,
-              normalizeReason(verified.invalidReason, "verification"),
-            ),
-            ...(typeof verified.payer === "string" ? { payer: verified.payer } : {}),
-          },
-          catalogOutcome,
-        );
+      // A new payment is verified before replay ownership. An existing
+      // `approved` payment must execute under store ownership so its mandatory
+      // full re-verification can transition the durable row to failed (for
+      // example at deadline) or leave it retryable on a transient RPC fault.
+      if (!approved) {
+        const verified = paymentRequirements.scheme === "upto"
+          ? await engine.verify(paymentPayload, paymentRequirements, {
+              phase: "settle",
+              approved: false,
+            })
+          : await engine.verify(paymentPayload, paymentRequirements);
+        if (!verified.isValid) {
+          return paymentJson(
+            context,
+            {
+              ...settleFailure(
+                network,
+                normalizeReason(verified.invalidReason, "verification"),
+                paymentRequirements.scheme,
+                paymentRequirements.amount,
+              ),
+              ...(typeof verified.payer === "string" ? { payer: verified.payer } : {}),
+            },
+            catalogOutcome,
+          );
+        }
       }
       const response = await deps.settlementStore.settle(
         authKey,
@@ -456,17 +555,25 @@ export function createApp(deps: AppDependencies) {
             settlementContext,
           ) as SettlementResult,
           network,
+          paymentRequirements.scheme,
+          paymentRequirements.amount,
         ),
       );
       const outcome = await catalogSuccessfulSettlement(deps.catalog, parsed.request, response);
       return paymentJson(context, response, outcome);
     } catch (error) {
       const errorReason = error instanceof ReplayExtractionError
-        ? REASON.INVALID_EXACT_STELLAR_PAYLOAD_MALFORMED
+        ? paymentRequirements.scheme === "upto"
+          ? REASON.INVALID_UPTO_STELLAR_PAYLOAD_MALFORMED
+          : REASON.INVALID_EXACT_STELLAR_PAYLOAD_MALFORMED
         : error instanceof IdempotencyConflictError
           ? REASON.INVALID_TRANSACTION_STATE
           : REASON.UNEXPECTED_SETTLE_ERROR;
-      return paymentJson(context, settleFailure(network, errorReason), catalogOutcome);
+      return paymentJson(
+        context,
+        settleFailure(network, errorReason, paymentRequirements.scheme, paymentRequirements.amount),
+        catalogOutcome,
+      );
     }
   });
 
@@ -563,7 +670,8 @@ export function createApp(deps: AppDependencies) {
         if (
           health.rpc !== "ok" ||
           health.horizon !== "ok" ||
-          health.channels.some((channel) => !channel.ok)
+          health.channels.some((channel) => !channel.ok) ||
+          health.uptoSpender?.ok === false
         ) status = "degraded";
       } catch {
         status = "degraded";

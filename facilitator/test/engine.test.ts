@@ -8,14 +8,95 @@ import {
   type UpstreamScheme,
 } from "../src/engine.js";
 import { NETWORKS } from "x402-stellar-kit";
-import { Keypair } from "@stellar/stellar-sdk";
-import { TransactionBuilder } from "@stellar/stellar-sdk";
+import { Asset, Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
 
 const signer = (address: string) => ({ address });
 const requirement = { network: "stellar:testnet", scheme: "exact" };
 const payload = { accepted: { network: "stellar:testnet" } };
 
 describe("NetworkEngine", () => {
+  it("routes upto through its dedicated one-member spender queue and advertises it", async () => {
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => { release = resolve; });
+    const upto = {
+      verify: vi.fn(async () => ({ isValid: true, payer: "Gpayer" })),
+      settle: vi.fn(async () => {
+        await blocked;
+        return {
+          success: true,
+          transaction: "a".repeat(64),
+          network: "stellar:testnet" as const,
+          payer: "Gpayer",
+          amount: "37",
+        };
+      }),
+    };
+    const selected = new NetworkEngine({
+      network: "stellar:testnet",
+      channelSigners: [signer("Gchannel")],
+      schemeFactory: () => ({ verify: async () => ({ isValid: true }), settle: async () => ({ success: true }) }),
+      healthReader: { fetchSequence: async () => "1", fetchNativeBalance: async () => "2.0000000" },
+      upto: { signer: signer("Gspender"), scheme: upto },
+    });
+    const uptoRequirements = { scheme: "upto", network: "stellar:testnet", amount: "37" };
+    const context = {
+      phase: "submitting" as const,
+      recordSubmitted: vi.fn(async () => undefined),
+      recordApproved: vi.fn(async () => undefined),
+      recordTerminal: vi.fn(),
+      reconcileSubmitted: vi.fn(async () => undefined),
+    };
+
+    await expect(selected.verify(payload, uptoRequirements, {
+      phase: "settle",
+      approved: false,
+    })).resolves.toEqual({ isValid: true, payer: "Gpayer" });
+    expect(upto.verify).toHaveBeenCalledWith(payload, uptoRequirements, {
+      phase: "settle",
+      approved: false,
+    });
+
+    const first = selected.settle(payload, uptoRequirements, context);
+    const second = selected.settle(payload, uptoRequirements, context);
+    await Promise.resolve();
+    expect(upto.settle).toHaveBeenCalledTimes(1);
+    release();
+    await Promise.all([first, second]);
+    expect(upto.settle).toHaveBeenCalledTimes(2);
+    expect(selected.supportedKinds()).toEqual({
+      kinds: [
+        { x402Version: 2, scheme: "exact", network: "stellar:testnet", extra: { areFeesSponsored: true } },
+        {
+          x402Version: 2,
+          scheme: "upto",
+          network: "stellar:testnet",
+          extra: {
+            areFeesSponsored: true,
+            upto: { mode: "allowance", spender: "Gspender" },
+          },
+        },
+      ],
+      signers: { "stellar:*": ["Gchannel", "Gspender"] },
+    });
+    await expect(selected.health()).resolves.toMatchObject({
+      uptoSpender: { pub: "Gspender", ok: true, balanceXlm: "2.0000000" },
+    });
+  });
+
+  it("does not retain the upto spender secret in serializable engine state", () => {
+    const channelSecret = Keypair.random().secret();
+    const uptoSpenderSecret = Keypair.random().secret();
+    const selected = createStellarNetworkEngine({
+      network: "stellar:testnet",
+      channelSecrets: [channelSecret],
+      uptoSpenderSecret,
+      rpcUrl: "https://rpc.example",
+      horizonUrl: "https://horizon.example",
+    });
+
+    expect(JSON.stringify(selected)).not.toContain(uptoSpenderSecret);
+  });
+
   it("does not retain channel or fee secrets in serializable engine state", () => {
     const channelSecret = Keypair.random().secret();
     const feeSecret = Keypair.random().secret();
@@ -285,5 +366,36 @@ describe("RpcClient transaction finality", () => {
     await expect(pruned.transactionStatus(evidence)).resolves.toBe("indeterminate");
     await expect(notExpired.transactionStatus(evidence)).resolves.toBe("indeterminate");
     await expect(retained.transactionStatus({ ...evidence, expiresAtMs: null })).resolves.toBe("indeterminate");
+  });
+});
+
+describe("HorizonClient SAC positions", () => {
+  it("derives a classic trustline from its SAC id and subtracts liabilities", async () => {
+    const issuer = Keypair.random().publicKey();
+    const play = new Asset("PLAY", issuer);
+    const fetchLike = vi.fn(async () => Response.json({
+      sequence: "1",
+      balances: [{
+        asset_type: "credit_alphanum4",
+        asset_code: "PLAY",
+        asset_issuer: issuer,
+        balance: "10.0000000",
+        limit: "100.0000000",
+        buying_liabilities: "2.0000000",
+        selling_liabilities: "3.0000000",
+        is_authorized: true,
+      }],
+    })) as unknown as typeof fetch;
+    const horizon = new HorizonClient("https://horizon.example", fetchLike);
+
+    await expect(horizon.assetPosition(
+      Keypair.random().publicKey(),
+      play.contractId(Networks.TESTNET),
+      "stellar:testnet",
+    )).resolves.toEqual({
+      trustline: true,
+      available: 70_000_000n,
+      receivingCapacity: 880_000_000n,
+    });
   });
 });

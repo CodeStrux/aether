@@ -34,6 +34,27 @@ created the client trustline.
 The generated `e2e/.testnet-keys.env` is strictly parsed before reuse, is mode
 `0600`, and is ignored by Git. Do not source or commit it outside the runner.
 
+## PLAY `upto` allowance proof
+
+The allowance proof has no USDC dependency. After the account setup above,
+create the PLAY trustlines, balance, and SAC; start the stack; then run the
+proof:
+
+```sh
+node --experimental-strip-types e2e/setup-play.ts
+scripts/dev-stack.sh up
+node --experimental-strip-types e2e/upto-flow.ts
+scripts/dev-stack.sh down
+```
+
+The development stack opts testnet into `upto` and uses the throwaway
+facilitator account as its dedicated spender when an older key file lacks the
+explicit spender alias. The proof checks the advertised spender before signing,
+runs over-MAX, expired, and zero cases before the successful partial capture,
+then proves payer `-37` / recipient `+37` atomic PLAY units and a byte-identical
+duplicate response. A success appends one `upto-allowance` row to
+`docs/evidence.md`; failures never write evidence.
+
 The upstream selector is:
 
 ```sh

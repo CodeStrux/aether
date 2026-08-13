@@ -1,0 +1,56 @@
+{
+  "description": "Reject when requirements advertise a spender other than the signed approve",
+  "signing": {
+    "currentLedger": 5000000,
+    "now": 1786500000,
+    "verifyAt": 1786500000,
+    "nonce": "4242"
+  },
+  "paymentPayload": {
+    "x402Version": 2,
+    "resource": {
+      "url": "https://fixtures.example.test/metered"
+    },
+    "accepted": {
+      "scheme": "upto",
+      "network": "stellar:testnet",
+      "amount": "100",
+      "asset": "CAHQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DKE",
+      "payTo": "GAF655NJ4Z46NI7BGT7CPA3374ZMPS27LVCOUCN4WDSUFOWWUTAMZUES",
+      "maxTimeoutSeconds": 60,
+      "extra": {
+        "areFeesSponsored": true,
+        "upto": {
+          "mode": "allowance",
+          "spender": "GCI2FCQLOQ4BLE5E3FDJK6JARETK7SFNQLEIHG3WIQ2ZXHV2TJFTUNWJ",
+          "validAfter": 1786500000,
+          "deadline": 1786500060
+        }
+      }
+    },
+    "payload": {
+      "transaction": "AAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABqe9PcAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8AAAAHYXBwcm92ZQAAAAAEAAAAEgAAAAAAAAAAZr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzoAAAASAAAAAAAAAAALUTrZtJJAFcoJAu0HkETTrF2+wjBvBpSMENqOtuOfLQAAAAoAAAAAAAAAAAAAAAAAAABkAAAAAwBMS0wAAAABAAAAAQAAAAAAAAAAZr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzoAAAAAAAAQkgBMS0wAAAAQAAAAAQAAAAEAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAAAgZr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzoAAAAPAAAACXNpZ25hdHVyZQAAAAAAAA0AAABAKshqT8WotI44bsrN4O5nrV56hilSqefDxjzpD1auoQhewiu56Wy8XeB945EnjSlqY91HMQ3z1c4iqeGlrxiPDgAAAAAAAAABDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8AAAAHYXBwcm92ZQAAAAAEAAAAEgAAAAAAAAAAZr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzoAAAASAAAAAAAAAAALUTrZtJJAFcoJAu0HkETTrF2+wjBvBpSMENqOtuOfLQAAAAoAAAAAAAAAAAAAAAAAAABkAAAAAwBMS0wAAAAAAAAAAAAAAAA="
+    }
+  },
+  "paymentRequirements": {
+    "scheme": "upto",
+    "network": "stellar:testnet",
+    "amount": "100",
+    "asset": "CAHQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DYPB4HQ6DKE",
+    "payTo": "GAF655NJ4Z46NI7BGT7CPA3374ZMPS27LVCOUCN4WDSUFOWWUTAMZUES",
+    "maxTimeoutSeconds": 60,
+    "extra": {
+      "areFeesSponsored": true,
+      "upto": {
+        "mode": "allowance",
+        "spender": "GCI2FCQLOQ4BLE5E3FDJK6JARETK7SFNQLEIHG3WIQ2ZXHV2TJFTUNWJ",
+        "validAfter": 1786500000,
+        "deadline": 1786500060
+      }
+    }
+  },
+  "expected": {
+    "verify": "invalid_upto_stellar_payload_wrong_spender",
+    "settle": "not_attempted"
+  }
+}

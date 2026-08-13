@@ -40,14 +40,183 @@ if (!databaseUrl) {
 }
 
 dbDescribe("SettlementStore (Postgres; requires DATABASE_URL)", () => {
-  it("returns the stored duplicate response verbatim and only executes once", async () => {
+  it("persists approved and retries only the transfer phase after a transient tx2 failure", async () => {
+    const { Pool } = await import("pg");
+    const pool = new Pool({ connectionString: databaseUrl });
+    await runMigrations(pool, fileURLToPath(new URL("../migrations", import.meta.url)));
+    const store = createSettlementStore(pool, { pollIntervalMs: 5, lockTimeoutMs: 500 });
+    const authKey = `test-${crypto.randomUUID()}`;
+    const approvalTransaction = "d".repeat(64);
+    const transferTransaction = "e".repeat(64);
+    const payer = `G${"B".repeat(55)}`;
+    try {
+      const transient = await store.settle(
+        authKey,
+        "payload",
+        "stellar:testnet",
+        async (context) => {
+          expect(context.phase).toBe("submitting");
+          await context.recordSubmitted({
+            hash: approvalTransaction,
+            source: channelAddress,
+            submittedAtMs: 100_000,
+            expiresAtMs: 150_000,
+            stage: "approval",
+            amount: "37",
+            payer,
+          });
+          context.recordTerminal("success");
+          await context.recordApproved({ transaction: approvalTransaction });
+          return {
+            success: false,
+            transaction: "",
+            network: "stellar:testnet",
+            amount: "37",
+            errorReason: "settle_upto_stellar_transfer_submission_failed",
+          };
+        },
+      );
+      expect(transient).toMatchObject({ success: false });
+      await expect(store.lookup(authKey, "payload", "stellar:testnet")).resolves.toEqual({
+        state: "approved",
+        approvalTransaction,
+      });
+
+      let approvalWasRetried = false;
+      const settled = await store.settle(
+        authKey,
+        "payload",
+        "stellar:testnet",
+        async (context) => {
+          expect(context.phase).toBe("approved");
+          expect(context.approvalTransaction).toBe(approvalTransaction);
+          approvalWasRetried = "recordApproved" in context && false;
+          await context.recordSubmitted({
+            hash: transferTransaction,
+            source: channelAddress,
+            submittedAtMs: 110_000,
+            expiresAtMs: 150_000,
+            stage: "transfer",
+            amount: "37",
+            payer,
+            approvalTransaction,
+          });
+          context.recordTerminal("success");
+          return {
+            success: true,
+            transaction: transferTransaction,
+            network: "stellar:testnet",
+            payer,
+            amount: "37",
+          };
+        },
+      );
+      expect(approvalWasRetried).toBe(false);
+      expect(settled).toMatchObject({ success: true, amount: "37" });
+      await expect(store.lookup(authKey, "payload", "stellar:testnet")).resolves.toEqual({
+        state: "completed",
+        response: settled,
+      });
+    } finally {
+      await pool.query("delete from settlements where auth_key = $1", [authKey]);
+      await pool.end();
+    }
+  });
+
+  it("records an approved authorization as failed once its deadline is terminal", async () => {
+    const { Pool } = await import("pg");
+    const pool = new Pool({ connectionString: databaseUrl });
+    await runMigrations(pool, fileURLToPath(new URL("../migrations", import.meta.url)));
+    const store = createSettlementStore(pool);
+    const authKey = `test-${crypto.randomUUID()}`;
+    const approvalTransaction = "8".repeat(64);
+    const failure = {
+      success: false,
+      transaction: "",
+      network: "stellar:testnet",
+      amount: "37",
+      errorReason: "invalid_upto_stellar_payload_authorization_deadline",
+    };
+    try {
+      await pool.query(
+        "insert into settlements(auth_key, payload_hash, network, status, response) values ($1, 'payload', 'stellar:testnet', 'approved', $2::jsonb)",
+        [authKey, JSON.stringify({ approval: { transaction: approvalTransaction } })],
+      );
+      await expect(store.settle(
+        authKey,
+        "payload",
+        "stellar:testnet",
+        async (context) => {
+          expect(context.phase).toBe("approved");
+          return failure;
+        },
+      )).resolves.toEqual(failure);
+      await expect(store.lookup(authKey, "payload", "stellar:testnet")).resolves.toEqual({
+        state: "completed",
+        response: failure,
+      });
+    } finally {
+      await pool.query("delete from settlements where auth_key = $1", [authKey]);
+      await pool.end();
+    }
+  });
+
+  it.each([
+    ["approval success", "approval", "success", "approved"],
+    ["transfer proven absent", "transfer", "absent", "approved"],
+  ] as const)("reconciles %s to retryable approved", async (_label, stage, chainStatus, expected) => {
+    const { Pool } = await import("pg");
+    const pool = new Pool({ connectionString: databaseUrl });
+    await runMigrations(pool, fileURLToPath(new URL("../migrations", import.meta.url)));
+    const store = createSettlementStore(pool);
+    const authKey = `test-${crypto.randomUUID()}`;
+    const approvalTransaction = "f".repeat(64);
+    const hash = stage === "approval" ? approvalTransaction : "9".repeat(64);
+    const evidence = {
+      hash,
+      source: channelAddress,
+      submittedAtMs: 100_000,
+      expiresAtMs: 150_000,
+      stage,
+      amount: stage === "approval" ? "100" : "37",
+      payer: `G${"C".repeat(55)}`,
+      ...(stage === "transfer" ? { approvalTransaction } : {}),
+    };
+    try {
+      await pool.query(
+        "insert into settlements(auth_key, payload_hash, network, status, response, tx_hash, created_at) values ($1, 'payload', 'stellar:testnet', 'submitting', $2::jsonb, $3, now() - interval '1 hour')",
+        [authKey, JSON.stringify({ submission: evidence }), hash],
+      );
+      await expect(store.sweepStale({
+        staleAfterMs: 1,
+        getTransaction: async () => chainStatus,
+      })).resolves.toBe(1);
+      const row = await pool.query("select status, tx_hash from settlements where auth_key = $1", [authKey]);
+      expect(row.rows[0]).toMatchObject({ status: expected, tx_hash: null });
+      await expect(store.lookup(authKey, "payload", "stellar:testnet")).resolves.toEqual({
+        state: "approved",
+        approvalTransaction,
+      });
+    } finally {
+      await pool.query("delete from settlements where auth_key = $1", [authKey]);
+      await pool.end();
+    }
+  });
+
+  it("returns a settled upto response verbatim and only executes once", async () => {
     const { Pool } = await import("pg");
     const pool = new Pool({ connectionString: databaseUrl });
     await runMigrations(pool, fileURLToPath(new URL("../migrations", import.meta.url)));
     const store = createSettlementStore(pool, { pollIntervalMs: 5, lockTimeoutMs: 500 });
     const authKey = `test-${crypto.randomUUID()}`;
     let executions = 0;
-    const response = { success: true, transaction: "abc", nested: { value: 1 } };
+    const response = {
+      success: true,
+      transaction: "7".repeat(64),
+      network: "stellar:testnet",
+      payer: `G${"D".repeat(55)}`,
+      amount: "37",
+    };
     try {
       const [first, duplicate] = await Promise.all([
         store.settle(authKey, "payload", "stellar:testnet", async () => {

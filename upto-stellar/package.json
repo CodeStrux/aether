@@ -1,0 +1,46 @@
+{
+  "name": "@codestrux/upto-stellar",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js",
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "types": "./lib/client.d.ts",
+      "import": "./lib/client.js",
+      "default": "./lib/client.js"
+    },
+    "./facilitator": {
+      "types": "./lib/facilitator.d.ts",
+      "import": "./lib/facilitator.js",
+      "default": "./lib/facilitator.js"
+    }
+  },
+  "files": [
+    "lib",
+    "fixtures",
+    "spec"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "fixtures:check": "npm run --silent build && node lib/fixtures.js --check",
+    "fixtures:write": "npm run --silent build && node lib/fixtures.js --write",
+    "test": "vitest run",
+    "verify": "npm run build && npm run fixtures:check && npm run test"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "16.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "6.0.3",
+    "vitest": "4.1.10"
+  }
+}

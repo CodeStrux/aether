@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { REASONS, isRejectionReason, reason } from "../src/reasons.js";
+import { UPTO_REASON } from "@codestrux/upto-stellar";
 
 const candidates = [
   "insufficient_funds",
@@ -85,10 +86,17 @@ describe("REASONS", () => {
     expect(reason(undefined, "verification")).toBe("verification_failed");
   });
 
+  it("contains every reason emitted by the upto verifier and settlement path", () => {
+    for (const candidate of Object.values(UPTO_REASON)) {
+      expect(REASONS).toContain(candidate);
+      expect(isRejectionReason(candidate)).toBe(true);
+    }
+  });
+
   it("keeps reason literals centralized in reasons.ts", async () => {
     const source = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
     const offenders: string[] = [];
-    const reasonLiteral = /["'`](?:invalid_[a-z0-9_]+|unexpected_[a-z0-9_]+|unsupported_[a-z0-9_]+|verification_failed|authentication_[a-z0-9_]+|insufficient_funds|settle_exact[a-z0-9_]*|network_mismatch)["'`]/gu;
+    const reasonLiteral = /["'`](?:invalid_[a-z0-9_]+|unexpected_[a-z0-9_]+|unsupported_[a-z0-9_]+|verification_failed|authentication_[a-z0-9_]+|insufficient_funds|settle_(?:exact|upto)[a-z0-9_]*|network_mismatch)["'`]/gu;
     for (const name of (await readdir(source)).filter((entry) => entry.endsWith(".ts") && entry !== "reasons.ts")) {
       const contents = await readFile(join(source, name), "utf8");
       for (const match of contents.matchAll(reasonLiteral)) offenders.push(`${name}:${match[0]}`);

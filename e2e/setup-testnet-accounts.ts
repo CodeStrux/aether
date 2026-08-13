@@ -28,6 +28,8 @@ const allowedKeys = new Set([
   "STELLAR_TESTNET_CHANNEL_ADDRESSES",
   "STELLAR_TESTNET_FEE_SECRET",
   "STELLAR_TESTNET_FEE_ADDRESS",
+  "STELLAR_TESTNET_UPTO_SPENDER_SECRET",
+  "STELLAR_TESTNET_UPTO_SPENDER_ADDRESS",
   "PLAY_ISSUER_PRIVATE_KEY",
   "PLAY_ISSUER_ADDRESS",
   "PLAY_SAC_CONTRACT",
@@ -119,6 +121,8 @@ const main = async (): Promise<void> => {
     STELLAR_TESTNET_CHANNEL_ADDRESSES: channels.map((account) => account.publicKey()).join(","),
     STELLAR_TESTNET_FEE_SECRET: fee.secret(),
     STELLAR_TESTNET_FEE_ADDRESS: fee.publicKey(),
+    STELLAR_TESTNET_UPTO_SPENDER_SECRET: facilitator.secret(),
+    STELLAR_TESTNET_UPTO_SPENDER_ADDRESS: facilitator.publicKey(),
   };
   await writeEnvAtomically(entries);
 

@@ -21,6 +21,7 @@ async function main(): Promise<void> {
       horizonUrl: network.horizonUrl,
       channelSecrets: network.channelSecrets,
       feeSecret: network.feeSecret,
+      uptoSpenderSecret: network.uptoSpenderSecret,
       requireApiKey: network.requireApiKey,
       kitBindingMode: config.kitBindingMode,
     }),
