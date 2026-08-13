@@ -1,0 +1,37 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            facilitator/package-lock.json
+            mcp/package-lock.json
+      - name: Verify facilitator
+        working-directory: facilitator
+        run: |
+          npm ci --ignore-scripts
+          npm run verify
+      - name: Verify MCP package
+        working-directory: mcp
+        run: |
+          npm ci --ignore-scripts
+          npm run verify
+      - name: Scan repository
+        run: scripts/secret-scan.sh
+      - name: Check production licenses
+        run: scripts/license-check.sh

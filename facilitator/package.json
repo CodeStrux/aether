@@ -1,0 +1,27 @@
+{
+  "name": "x402-stellar-facilitator",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "verify": "npm run build && npm run test",
+    "start": "node dist/main.js",
+    "migrate": "node dist/db/migrate.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.0",
+    "hono": "4.13.1",
+    "pg": "8.22.0",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "@types/pg": "8.20.4",
+    "typescript": "6.0.3",
+    "vitest": "4.1.10"
+  }
+}

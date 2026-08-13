@@ -1,0 +1,27 @@
+services:
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    container_name: x402f-postgres
+    ports:
+      - "5434:5432"
+    environment:
+      POSTGRES_DB: x402f
+      POSTGRES_USER: x402f
+      POSTGRES_PASSWORD: x402f-local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U x402f -d x402f"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  facilitator:
+    build: ./facilitator
+    ports:
+      - "8402:8402"
+    environment:
+      DATABASE_URL: postgres://x402f:x402f-local@postgres:5432/x402f
+      FACILITATOR_NETWORKS: testnet
+      PORT: "8402"
+    depends_on:
+      postgres:
+        condition: service_healthy
