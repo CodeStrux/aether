@@ -1,11 +1,13 @@
-# x402-stellar-bazaar-mcp
+# Aether MCP
 
 One MCP binary with two postures:
 
 - local `MCP_TRANSPORT=stdio`: Bazaar discovery, live quote, policy-bounded paid HTTP calls, and rolling-budget status using the operator's Stellar key;
 - hosted `MCP_TRANSPORT=http`: discovery only. Spending tools are absent from `tools/list`.
 
-The package remains private until the publish ceremony, but already has its final `x402-stellar-bazaar-mcp` binary and file allowlist. In this repository, build and run it with:
+The publishable package is `@codestrux/aether-mcp`, with the `aether-mcp`
+binary and a restricted file allowlist. In this repository, build and run it
+with:
 
 ```sh
 cd mcp
@@ -23,7 +25,7 @@ Paid-resource egress requires HTTPS and globally routable DNS/IP targets. DNS an
 Claude Code uses the CLI and writes under `mcpServers`:
 
 ```sh
-claude mcp add --transport stdio --scope user x402-stellar-bazaar -- x402-stellar-bazaar-mcp
+claude mcp add --transport stdio --scope user x402-stellar-bazaar -- aether-mcp
 ```
 
 Claude Desktop uses the user-only `claude_desktop_config.json` and `mcpServers`:
@@ -32,7 +34,7 @@ Claude Desktop uses the user-only `claude_desktop_config.json` and `mcpServers`:
 {
   "mcpServers": {
     "x402-stellar-bazaar": {
-      "command": "x402-stellar-bazaar-mcp",
+      "command": "aether-mcp",
       "args": []
     }
   }
@@ -45,7 +47,7 @@ Cursor uses `mcpServers` in `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` 
 {
   "mcpServers": {
     "x402-stellar-bazaar": {
-      "command": "x402-stellar-bazaar-mcp",
+      "command": "aether-mcp",
       "args": []
     }
   }
@@ -59,7 +61,7 @@ VS Code is the exception: `.vscode/mcp.json` and user MCP configuration use `ser
   "servers": {
     "x402-stellar-bazaar": {
       "type": "stdio",
-      "command": "x402-stellar-bazaar-mcp",
+      "command": "aether-mcp",
       "args": []
     }
   }
@@ -71,6 +73,10 @@ GUI-launched clients may not inherit shell variables. Use a user-only launcher o
 ## Hosted discovery
 
 Run `MCP_TRANSPORT=http`; the default bind and endpoint are loopback at `http://127.0.0.1:8403/mcp`. The manifest is at `/.well-known/x402-mcp`, the packaged skill at `/skill`, and health at `/health`. Set `MCP_REQUIRE_TOKEN=true` with a comma-list of accepted SHA-256 token digests in `MCP_TOKENS_SHA256`; there is no issuance endpoint.
+
+The hosted Aether instance is `https://aether.codestrux.tech`, with discovery
+at `https://aether.codestrux.tech/mcp`. This documented hosted URL does not
+change the loopback runtime default.
 
 `MCP_HTTP_HOST` defaults to `127.0.0.1`. A non-loopback bind is an explicit deployment choice and requires `MCP_PUBLIC_BASE_URL`; use the canonical external HTTPS origin behind a reverse proxy. This prevents a proxy's internal cleartext request URL from downgrading the endpoint advertised to bearer-authenticated clients.
 

@@ -5,9 +5,9 @@ if (!Number.isInteger(port) || port < 1 || port > 65_535) {
   throw new Error("PORT must be an integer from 1 to 65535");
 }
 
-const baseUrl = new URL(process.env.X402F_BASE_URL ?? "http://127.0.0.1:8402");
+const baseUrl = new URL(process.env.AETHER_BASE_URL ?? "http://127.0.0.1:8402");
 if (baseUrl.protocol !== "http:" && baseUrl.protocol !== "https:") {
-  throw new Error("X402F_BASE_URL must use http or https");
+  throw new Error("AETHER_BASE_URL must use http or https");
 }
 
 const allowed = new Map([

@@ -7,19 +7,24 @@ import { describe, expect, it } from "vitest";
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("package shape", () => {
-  it("is private-but-publishable without a facilitator runtime dependency", async () => {
+  it("is publishable without a facilitator runtime dependency", async () => {
     const metadata = JSON.parse(
       await readFile(resolve(packageDirectory, "package.json"), "utf8"),
     ) as any;
 
     expect(metadata).toMatchObject({
-      name: "x402-stellar-seller-kit",
-      private: true,
+      name: "@codestrux/aether-seller-kit",
+      version: "0.1.0",
+      license: "Apache-2.0",
+      repository: "https://github.com/CodeStrux/aether",
+      homepage: "https://aether.codestrux.tech",
       main: "dist/index.js",
       types: "dist/index.d.ts",
-      files: ["dist", "README.md"],
+      files: ["dist", "README.md", "LICENSE"],
+      keywords: ["x402", "stellar", "facilitator", "bazaar", "payments", "mcp"],
     });
-    expect(metadata.dependencies).not.toHaveProperty("x402-stellar-facilitator");
-    expect(metadata.devDependencies["x402-stellar-facilitator"]).toBe("file:../facilitator");
+    expect(metadata).not.toHaveProperty("private");
+    expect(metadata.dependencies).not.toHaveProperty("@codestrux/aether-facilitator");
+    expect(metadata.devDependencies["@codestrux/aether-facilitator"]).toBe("file:../facilitator");
   });
 });

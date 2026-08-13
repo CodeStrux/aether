@@ -8,9 +8,11 @@ selected suite reports an exact insufficient-funds result; that is not a settlem
 
 ## 2026-08-12 — UNFUNDED PARTIAL — full run pending operator USDC
 
-Upstream suite (`x402` @ c8247c4, `--testnet --families=stellar
---facilitators=x402-stellar-facilitator`): 9/9 scenarios reached payment creation through
-our external proxy (express, fastify, hono, next servers × axios/fetch/mcp clients). Every
+Upstream suite (`x402` @ c8247c4, `--testnet --families=stellar`; the current selector is
+`--facilitators=aether`): 9/9 scenarios reached payment creation through our external proxy
+(express, fastify, hono, next servers × axios/fetch/mcp clients). This result predates the
+Aether rename and proves the same proxy under its former selector; it is not evidence of a
+post-rename upstream-discovery run. Every
 scenario failed at the SAME single point: the canonical client's own pre-flight simulation of
 `transfer(client, server, 10000)` on Circle testnet USDC (`CBIELTK6…`) with
 `Error(Contract, #10) "resulting balance is not within the allowed range" [0, -10000, …]` —

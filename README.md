@@ -1,6 +1,8 @@
-# x402 Stellar Facilitator
+# Aether
 
-This repository is the deployable home of an x402 facilitator and Bazaar discovery layer for Stellar. It is intended to support Stellar testnet and pubnet and to be self-hostable.
+Aether, an x402 facilitator for Stellar, includes a Bazaar discovery layer and
+supports Stellar testnet and pubnet. It is self-hostable; the hosted instance is
+available at <https://aether.codestrux.tech>.
 
 Status: **pre-alpha**. Exact Stellar verification and settlement, durable channel
 coordination, measured Bazaar search, seller validation, MCP access, and the catalog/status
@@ -16,6 +18,11 @@ scripts/dev-stack.sh
 ```
 
 This builds the facilitator, starts PostgreSQL on port 5434 and the facilitator on port 8402, applies migrations, and waits for health. Stop and remove local data with `scripts/dev-stack.sh down`.
+
+> **Existing-volume trap:** `POSTGRES_USER` and `POSTGRES_DB` apply only when
+> PostgreSQL first initializes its volume. After adopting the Aether database
+> names, run `scripts/compose.sh down -v` before starting the stack again. This
+> destroys local development data; back up anything you need first.
 
 ## Layout
 

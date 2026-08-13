@@ -90,7 +90,7 @@ The testnet setup creates throwaway keys only in ignored
 
 The test client and server keys are test credentials, not production identities.
 An operator treasury secret is consumed only by `fund-client.ts` through
-`X402F_FUNDER_SECRET`; it is not written to the generated file.
+`AETHER_FUNDER_SECRET`; it is not written to the generated file.
 
 ## Replay & idempotency
 
@@ -239,7 +239,7 @@ edge rate-limits and provider spend alerts are required when it is enabled.
 
 ## Seller build-time validation
 
-`x402-stellar-seller-kit` copies the facilitator's accepted linear-schema,
+`@codestrux/aether-seller-kit` copies the facilitator's accepted linear-schema,
 node/depth/enum, route-template, resource-URL, and soft-drop metadata rules so a
 seller fails during build/startup instead of discovering a rejected listing
 after payment. It has no runtime import of the facilitator; a dev-only

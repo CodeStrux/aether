@@ -7,7 +7,7 @@ import {
 } from "./stellar-testnet.ts";
 
 const usage = (): never => {
-  throw new Error("Usage: X402F_FUNDER_SECRET=... node --experimental-strip-types e2e/fund-client.ts --to G... [--amount 1]");
+  throw new Error("Usage: AETHER_FUNDER_SECRET=... node --experimental-strip-types e2e/fund-client.ts --to G... [--amount 1]");
 };
 
 const parseArgs = (): { to: string; amount: string } => {
@@ -25,8 +25,8 @@ const parseArgs = (): { to: string; amount: string } => {
 };
 
 const main = async (): Promise<void> => {
-  const secret = process.env.X402F_FUNDER_SECRET;
-  if (!secret) throw new Error("X402F_FUNDER_SECRET is required");
+  const secret = process.env.AETHER_FUNDER_SECRET;
+  if (!secret) throw new Error("AETHER_FUNDER_SECRET is required");
   const { to, amount } = parseArgs();
   const { kit, stellar } = await loadStellarDependencies();
   if (!stellar.StrKey.isValidEd25519PublicKey(to)) {

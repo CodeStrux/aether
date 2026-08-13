@@ -137,7 +137,7 @@ describe("hosted bearer authentication", () => {
     expect(await good.json()).toMatchObject({
       jsonrpc: "2.0",
       id: 1,
-      result: { serverInfo: { name: "x402-stellar-bazaar-mcp" } },
+      result: { serverInfo: { name: "@codestrux/aether-mcp" } },
     });
   });
 

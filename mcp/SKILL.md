@@ -62,25 +62,25 @@ Install/build the binary, then place the secret and four explicit caps in the ha
 Claude Code (user scope, `mcpServers`):
 
 ```sh
-claude mcp add --transport stdio --scope user x402-stellar-bazaar -- x402-stellar-bazaar-mcp
+claude mcp add --transport stdio --scope user x402-stellar-bazaar -- aether-mcp
 ```
 
 Claude Desktop (user config, `mcpServers`):
 
 ```json
-{"mcpServers":{"x402-stellar-bazaar":{"command":"x402-stellar-bazaar-mcp","args":[]}}}
+{"mcpServers":{"x402-stellar-bazaar":{"command":"aether-mcp","args":[]}}}
 ```
 
 Cursor (global `~/.cursor/mcp.json` or project `.cursor/mcp.json`, `mcpServers`):
 
 ```json
-{"mcpServers":{"x402-stellar-bazaar":{"command":"x402-stellar-bazaar-mcp","args":[]}}}
+{"mcpServers":{"x402-stellar-bazaar":{"command":"aether-mcp","args":[]}}}
 ```
 
 VS Code (`.vscode/mcp.json` or user configuration, `servers`—not `mcpServers`):
 
 ```json
-{"servers":{"x402-stellar-bazaar":{"type":"stdio","command":"x402-stellar-bazaar-mcp","args":[]}}}
+{"servers":{"x402-stellar-bazaar":{"type":"stdio","command":"aether-mcp","args":[]}}}
 ```
 
-Project-scoped files may be committed. Prefer user/global scope, and launch the harness from an environment that already contains the seed and caps. Hosted discovery uses `type: "http"` with `url: "http://127.0.0.1:8403/mcp"`; when bearer auth is enabled, the operator supplies the token out of band.
+Project-scoped files may be committed. Prefer user/global scope, and launch the harness from an environment that already contains the seed and caps. Hosted discovery uses `type: "http"` with `url: "https://aether.codestrux.tech/mcp"`; when bearer auth is enabled, the operator supplies the token out of band.

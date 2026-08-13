@@ -170,7 +170,7 @@ retrieval-quality result.
 
 This is the frozen lexical-retrieval evaluation corpus for Bazaar discovery. It contains
 152 deterministic listings and 60 hand-labeled queries. The runner always rebuilds only
-the disposable `x402f_eval` PostgreSQL database, applies the facilitator migrations,
+the disposable `aether_eval` PostgreSQL database, applies the facilitator migrations,
 loads the fixture, verifies every judgment key through the in-process list route, then
 sends each query through `GET /discovery/search`. It never scores by calling SQL directly.
 
@@ -191,7 +191,7 @@ metrics to `ui/metrics-history.json`. Rerank reports add `-rerank`, so neither a
 set nor a provider-backed run can overwrite the primary lexical result. `--check` is
 accepted only for the default lexical set; it enforces the overall and every baseline
 class with a 2% relative tolerance. Use `DATABASE_URL` to point at a compatible local
-PostgreSQL instance; its database name is replaced with `x402f_eval` by the runner.
+PostgreSQL instance; its database name is replaced with `aether_eval` by the runner.
 
 To run the optional provider path after setting real operator-owned credentials:
 

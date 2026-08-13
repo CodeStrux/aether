@@ -1,11 +1,10 @@
-# x402 Stellar seller kit
+# Aether Seller Kit
 
-`x402-stellar-seller-kit` builds and validates Bazaar discovery metadata before
-a seller deploys it. The package is publish-shaped but remains `private: true`
-until the release ceremony.
+`@codestrux/aether-seller-kit` builds and validates Bazaar discovery metadata
+before a seller deploys it.
 
 ```sh
-npm install x402-stellar-seller-kit x402-stellar-kit
+npm install @codestrux/aether-seller-kit x402-stellar-kit
 ```
 
 Declare each query parameter once, including the description agents will use
@@ -13,7 +12,7 @@ to select it:
 
 ```ts
 import { createResourceServer } from "x402-stellar-kit";
-import { declareDiscovery, withDiscovery } from "x402-stellar-seller-kit";
+import { declareDiscovery, withDiscovery } from "@codestrux/aether-seller-kit";
 
 const discovery = declareDiscovery({
   method: "GET",

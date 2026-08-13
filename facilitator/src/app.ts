@@ -729,7 +729,7 @@ export function createApp(deps: AppDependencies) {
 
     return context.json({
       status,
-      service: "x402-stellar-facilitator",
+      service: "Aether",
       networks: engines.size === 0 ? [] : networks,
       db,
       catalog: { listings: catalogListings },

@@ -29,11 +29,11 @@ type Ranker = Readonly<{
 }>;
 
 function databaseUrls(): { control: string; evaluation: string } {
-  const source = process.env.DATABASE_URL ?? "postgres://x402f:x402f-local@127.0.0.1:5434/x402f";
+  const source = process.env.DATABASE_URL ?? "postgres://aether:aether-local@127.0.0.1:5434/aether";
   const control = new URL(source);
   const evaluation = new URL(source);
-  evaluation.pathname = "/x402f_eval";
-  if (control.pathname === "/x402f_eval") control.pathname = "/postgres";
+  evaluation.pathname = "/aether_eval";
+  if (control.pathname === "/aether_eval") control.pathname = "/postgres";
   return { control: control.href, evaluation: evaluation.href };
 }
 
@@ -109,8 +109,8 @@ async function rebuildDatabase(): Promise<EvalPool> {
   const { control, evaluation } = databaseUrls();
   const controlPool = new Pool({ connectionString: control });
   try {
-    await controlPool.query('drop database if exists "x402f_eval" with (force)');
-    await controlPool.query('create database "x402f_eval"');
+    await controlPool.query('drop database if exists "aether_eval" with (force)');
+    await controlPool.query('create database "aether_eval"');
   } finally {
     await controlPool.end();
   }

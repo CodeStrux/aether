@@ -33,8 +33,8 @@ export function x402StellarBazaarManifest(
   options: ManifestOptions = {},
 ) {
   return {
-    name: "x402-stellar-bazaar-mcp",
-    version: options.version ?? "0.0.0",
+    name: "@codestrux/aether-mcp",
+    version: options.version ?? "0.1.0",
     transport: "streamable-http" as const,
     endpoint: new URL("/mcp", baseUrl).toString(),
     skill: new URL("/skill", baseUrl).toString(),

@@ -1,5 +1,5 @@
 {
-  "name": "x402-stellar-facilitator",
+  "name": "@codestrux/aether-facilitator",
   "private": true,
   "type": "module",
   "engines": {

@@ -18,7 +18,7 @@ afterEach(async () => {
 
 describe("runMigrations", () => {
   it("applies SQL files once in lexical order", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "x402f-migrations-"));
+    const dir = await mkdtemp(join(tmpdir(), "aether-migrations-"));
     tempDirectories.push(dir);
     await Promise.all([
       writeFile(join(dir, "010_second.sql"), "select 10;"),

@@ -18,7 +18,7 @@ describe("role guide contracts", () => {
 
   it("takes sellers through the package, declaration, verification, payment, and catalog", async () => {
     const content = await guide("sellers.md");
-    expect(content).toContain("x402-stellar-seller-kit");
+    expect(content).toContain("@codestrux/aether-seller-kit");
     expect(content).toContain("file:../../seller-kit");
     expect(content).toContain("withDiscovery");
     expect(content).toContain("npm run verify");

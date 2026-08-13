@@ -7,16 +7,24 @@ import { describe, expect, it } from "vitest";
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("published package shape", () => {
-  it("stays private while declaring the final binary and file allowlist", () => {
+  it("is publishable with the Aether identity and restricted file allowlist", () => {
     const packageJson = JSON.parse(
       readFileSync(join(packageRoot, "package.json"), "utf8"),
     ) as Record<string, unknown>;
 
-    expect(packageJson.private).toBe(true);
-    expect(packageJson.bin).toEqual({
-      "x402-stellar-bazaar-mcp": "dist/main.js",
+    expect(packageJson).toMatchObject({
+      name: "@codestrux/aether-mcp",
+      version: "0.1.0",
+      license: "Apache-2.0",
+      repository: "https://github.com/CodeStrux/aether",
+      homepage: "https://aether.codestrux.tech",
+      keywords: ["x402", "stellar", "facilitator", "bazaar", "payments", "mcp"],
     });
-    expect(packageJson.files).toEqual(["dist", "README.md", "SKILL.md"]);
+    expect(packageJson).not.toHaveProperty("private");
+    expect(packageJson.bin).toEqual({
+      "aether-mcp": "dist/main.js",
+    });
+    expect(packageJson.files).toEqual(["dist", "README.md", "LICENSE"]);
   });
 
   it("ships README connection guidance for every required harness", () => {

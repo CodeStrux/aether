@@ -1,5 +1,5 @@
 {
-  "name": "x402-stellar-facilitator",
+  "name": "aether",
   "type": "facilitator",
   "language": "typescript",
   "protocolFamilies": ["stellar"],
@@ -7,6 +7,6 @@
   "schemes": ["exact"],
   "environment": {
     "required": ["FACILITATOR_STELLAR_PRIVATE_KEY"],
-    "optional": ["X402F_BASE_URL"]
+    "optional": ["AETHER_BASE_URL"]
   }
 }

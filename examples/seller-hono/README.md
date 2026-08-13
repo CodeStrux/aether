@@ -7,7 +7,7 @@ GET /convert?from=&to=
 ```
 
 It validates three-letter currency codes, returns a deterministic FX quote, and
-uses `x402-stellar-seller-kit` to derive Bazaar `info` and JSON Schema from the
+uses `@codestrux/aether-seller-kit` to derive Bazaar `info` and JSON Schema from the
 same per-parameter descriptions. `withDiscovery` validates the complete
 resource declaration before the server starts returning it.
 
@@ -35,6 +35,6 @@ SELLER_PAY_TO=G... SELLER_ASSET=C... SELLER_PRICE=0.0001 \
   npm --prefix examples/seller-hono start
 ```
 
-The example consumes `x402-stellar-seller-kit` through the local
+The example consumes `@codestrux/aether-seller-kit` through the local
 `file:../../seller-kit` dependency; publishing is intentionally not part of
 this repository workflow.

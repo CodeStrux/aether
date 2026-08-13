@@ -12,9 +12,9 @@ PLAY asset so the example has no price-feed dependency.
 
 ## 1. Install the seller kit
 
-The package is publish-shaped as `x402-stellar-seller-kit` but remains private
-until the release ceremony. Build it, then install the example whose manifest
-uses the exact local dependency `file:../../seller-kit`:
+The package is publishable as `@codestrux/aether-seller-kit`. Build it, then
+install the example whose manifest uses the exact local dependency
+`file:../../seller-kit`:
 
 ```sh
 ( cd seller-kit && npm ci --ignore-scripts && npm run build )
@@ -24,7 +24,7 @@ uses the exact local dependency `file:../../seller-kit`:
 After publication, the equivalent application dependency will be:
 
 ```sh
-npm install x402-stellar-seller-kit x402-stellar-kit
+npm install @codestrux/aether-seller-kit x402-stellar-kit
 ```
 
 ## 2. Declare the resource
@@ -33,7 +33,7 @@ Import both helpers from the package. Put each parameter description beside
 its example so the schema and the searchable Bazaar description cannot drift:
 
 ```ts
-import { declareDiscovery, withDiscovery } from "x402-stellar-seller-kit";
+import { declareDiscovery, withDiscovery } from "@codestrux/aether-seller-kit";
 
 const discovery = declareDiscovery({
   method: "GET",

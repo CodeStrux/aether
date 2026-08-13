@@ -7,7 +7,7 @@ die() { printf 'install-upstream-proxy: %s\n' "$*" >&2; exit 1; }
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || die "cannot find repository root"
 SOURCE="$ROOT/e2e/proxy"
 UPSTREAM="$ROOT/../reference/upstream-x402/e2e"
-TARGET="$UPSTREAM/facilitators/external-proxies/x402-stellar-facilitator"
+TARGET="$UPSTREAM/facilitators/external-proxies/aether"
 
 [ -d "$UPSTREAM" ] || die "pinned upstream E2E checkout not found at $UPSTREAM"
 

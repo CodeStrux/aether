@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Execute this plan inline with test-driven development. The brief forbids commits, so the usual per-task commit steps are intentionally omitted.
 
-**Goal:** Ship one publish-shaped `x402-stellar-bazaar-mcp` binary whose local stdio posture can discover, quote, and safely pay Bazaar listings while its hosted HTTP posture exposes discovery only.
+**Goal:** Ship one publishable `@codestrux/aether-mcp` package whose local stdio posture can discover, quote, and safely pay Bazaar listings while its hosted HTTP posture exposes discovery only.
 
 **Architecture:** `mcp/src/tools.ts` is the sole tool registry and filters definitions by posture before both MCP registration and manifest serialization. A standalone Bazaar HTTP client owns generous public wire parsing; quote/call resolve an opaque listing reference against fresh discovery data, then a request adapter validates the caller input, materializes one URL, and delegates policy, signing, reservation, settlement, and indeterminate accounting to `x402-stellar-kit`'s public `Payer`. HTTP uses a stateless SDK Streamable HTTP transport behind Hono authentication/rate limiting; stdio uses the SDK transport with no stdout diagnostics.
 
@@ -126,7 +126,7 @@
 - Test: `mcp/test/skill.test.ts`
 
 **Interfaces:**
-- Package produces binary `x402-stellar-bazaar-mcp` at `dist/main.js`; `private` stays true; `files` includes only publish artifacts.
+- Package produces binary `aether-mcp` at `dist/main.js`; `private` is absent; `files` includes only publish artifacts.
 
 - [ ] Add exact runtime dependency pins, binary metadata, `main`/`types`, files allowlist, and start/verify scripts; regenerate only the MCP lockfile with scripts disabled.
 - [ ] Write the complete skill first, including every registry code, four harness snippets, payment-boundary sentence verbatim, caps/no-allowlists warning, and indeterminate procedure.

@@ -4,7 +4,7 @@ import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import * as kit from "x402-stellar-kit";
 import * as honoAdapter from "x402-stellar-kit/server/hono";
-import { declareDiscovery, withDiscovery } from "x402-stellar-seller-kit";
+import { declareDiscovery, withDiscovery } from "@codestrux/aether-seller-kit";
 
 type SellerConfig = Readonly<{
   baseUrl?: string;

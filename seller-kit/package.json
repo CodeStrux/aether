@@ -1,10 +1,11 @@
 {
-  "name": "x402-stellar-seller-kit",
-  "version": "0.0.0",
+  "name": "@codestrux/aether-seller-kit",
+  "version": "0.1.0",
   "description": "Build-time-safe Bazaar discovery declarations for x402 Stellar sellers.",
-  "private": true,
   "type": "module",
   "license": "Apache-2.0",
+  "repository": "https://github.com/CodeStrux/aether",
+  "homepage": "https://aether.codestrux.tech",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -15,13 +16,16 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "keywords": [
     "x402",
     "stellar",
+    "facilitator",
     "bazaar",
-    "seller"
+    "payments",
+    "mcp"
   ],
   "engines": {
     "node": ">=22"
@@ -29,7 +33,7 @@
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
-    "pack:check": "npm pack --dry-run --json --cache /tmp/x402-stellar-seller-kit-npm-cache > /dev/null",
+    "pack:check": "npm pack --dry-run --json --cache /tmp/aether-seller-kit-npm-cache > /dev/null",
     "verify": "npm run build && npm run test && npm run pack:check"
   },
   "dependencies": {
@@ -40,6 +44,6 @@
     "@types/node": "22.20.1",
     "typescript": "6.0.3",
     "vitest": "4.1.10",
-    "x402-stellar-facilitator": "file:../facilitator"
+    "@codestrux/aether-facilitator": "file:../facilitator"
   }
 }

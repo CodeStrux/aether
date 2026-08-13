@@ -105,7 +105,7 @@ describe("createExtensionForwardingFetch", () => {
   });
 
   it("records a successful Bazaar proof exactly once", async () => {
-    const directory = await mkdtemp(resolve(tmpdir(), "x402f-evidence-"));
+    const directory = await mkdtemp(resolve(tmpdir(), "aether-evidence-"));
     const target = resolve(directory, "evidence.md");
     const transaction = "a".repeat(64);
     await writeFile(target, "# Evidence\n", "utf8");

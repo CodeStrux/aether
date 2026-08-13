@@ -21,7 +21,7 @@ created the client trustline.
    transaction hash:
 
    ```sh
-   X402F_FUNDER_SECRET=... node --experimental-strip-types e2e/fund-client.ts --to "$(awk -F= '/^CLIENT_STELLAR_ADDRESS=/{print $2}' e2e/.testnet-keys.env)" --amount 1
+   AETHER_FUNDER_SECRET=... node --experimental-strip-types e2e/fund-client.ts --to "$(awk -F= '/^CLIENT_STELLAR_ADDRESS=/{print $2}' e2e/.testnet-keys.env)" --amount 1
    ```
 4. Run the exact Stellar selector. It starts and tears down the local stack,
    installs the ignored upstream proxy, captures diagnostics under
@@ -58,5 +58,5 @@ duplicate response. A success appends one `upto-allowance` row to
 The upstream selector is:
 
 ```sh
-corepack pnpm test --testnet --families=stellar --facilitators=x402-stellar-facilitator -v
+corepack pnpm test --testnet --families=stellar --facilitators=aether -v
 ```

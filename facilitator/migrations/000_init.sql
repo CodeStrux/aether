@@ -4,5 +4,5 @@ create table if not exists meta (
 );
 
 insert into meta (key, value)
-values ('schema', 'x402f-0')
+values ('schema', 'aether-0')
 on conflict do nothing;

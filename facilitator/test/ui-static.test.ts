@@ -9,7 +9,7 @@ const uiDirectory = resolve(import.meta.dirname, "..", "..", "ui");
 
 describe("facilitator static UI", () => {
   it.each([
-    ["/", "text/html", "Bazaar"],
+    ["/", "text/html", "Aether"],
     ["/status", "text/html", "Channel"],
     ["/tokens.css", "text/css", "--accent"],
     ["/catalog.js", "text/javascript", "/discovery/search"],

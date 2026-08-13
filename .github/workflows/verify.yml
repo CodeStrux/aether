@@ -49,18 +49,18 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: x402f
-          POSTGRES_USER: x402f
-          POSTGRES_PASSWORD: x402f-ci
+          POSTGRES_DB: aether
+          POSTGRES_USER: aether
+          POSTGRES_PASSWORD: aether-ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U x402f -d x402f"
+          --health-cmd "pg_isready -U aether -d aether"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgres://x402f:x402f-ci@127.0.0.1:5432/x402f
+      DATABASE_URL: postgres://aether:aether-ci@127.0.0.1:5432/aether
     steps:
       - uses: actions/checkout@v4
         with:

@@ -32,7 +32,7 @@ load_local_testnet_signers() {
 wait_for_postgres() {
   say "waiting for PostgreSQL"
   for _ in $(seq 1 60); do
-    if "$COMPOSE" exec -T postgres pg_isready -U x402f -d x402f >/dev/null 2>&1; then
+    if "$COMPOSE" exec -T postgres pg_isready -U aether -d aether >/dev/null 2>&1; then
       return 0
     fi
     sleep 1
@@ -94,7 +94,7 @@ case "${1:-up}" in
     (
       cd "$ROOT/facilitator"
       npm run --silent build
-      DATABASE_URL=postgres://x402f:x402f-local@127.0.0.1:5434/x402f \
+      DATABASE_URL=postgres://aether:aether-local@127.0.0.1:5434/aether \
         npm run --silent migrate
     )
     wait_for_facilitator

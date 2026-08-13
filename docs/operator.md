@@ -1,9 +1,10 @@
 # Operator guide
 
-What you'll have at the end: a locally running facilitator and Bazaar, funded
-and observable settlement channels, an explicit key and rerank boundary, and a
-documented scale/upgrade/rollback procedure. Compare the deployment with the
-repository's [live evidence](./evidence.md) before promoting it.
+What you'll have at the end: a locally running Aether, an x402 facilitator for
+Stellar, with Bazaar, funded and observable settlement channels, an explicit
+key and rerank boundary, and a documented scale/upgrade/rollback procedure.
+Compare the deployment with the repository's [live evidence](./evidence.md)
+before promoting it.
 
 Commands assume the repository root, Node.js 22, curl, PostgreSQL client tools,
 and Docker Compose or Podman Compose.
@@ -29,13 +30,18 @@ for facilitator and MCP health. Stop and remove the local database volume with:
 scripts/dev-stack.sh down
 ```
 
+`POSTGRES_USER` and `POSTGRES_DB` apply only when PostgreSQL first initializes
+its volume. An existing developer adopting the Aether database/user names must
+run `scripts/compose.sh down -v` before restarting the stack. This destroys all
+local development data in that volume; back it up first if it matters.
+
 ## 2. Environment reference
 
 ### Facilitator and Bazaar
 
 | Variable | Requirement and default |
 | --- | --- |
-| `DATABASE_URL` | Required PostgreSQL URL. Store its password as a deployment secret. |
+| `DATABASE_URL` | Required PostgreSQL URL. Local host tools default to `postgres://aether:aether-local@127.0.0.1:5434/aether`. Store its password as a deployment secret. |
 | `PORT` | Listener port; default `8402`. |
 | `FACILITATOR_NETWORKS` | Comma-list of `testnet,pubnet`; default `testnet`. |
 | `STELLAR_TESTNET_RPC_URL` | Default `https://soroban-testnet.stellar.org`. |
@@ -73,8 +79,11 @@ timeouts; each public search consumes a provider request.
 ### Hosted MCP
 
 Compose fixes `MCP_TRANSPORT=http`, `MCP_HTTP_PORT=8403`, and the internal
-`BAZAAR_BASE_URL`. For a public deployment, set `MCP_HTTP_HOST`, the canonical
-HTTPS `MCP_PUBLIC_BASE_URL`, `MCP_REQUIRE_TOKEN=true`, and a comma-list of
+`BAZAAR_BASE_URL`. The hosted Aether instance is
+`https://aether.codestrux.tech`, with MCP at
+`https://aether.codestrux.tech/mcp`. For a public deployment, set
+`MCP_HTTP_HOST`, the canonical HTTPS `MCP_PUBLIC_BASE_URL`,
+`MCP_REQUIRE_TOKEN=true`, and a comma-list of
 lowercase SHA-256 token digests in `MCP_TOKENS_SHA256`. Tune
 `MCP_RATE_LIMIT_PER_MINUTE`, `MCP_RATE_LIMIT_WINDOW_SECONDS`,
 `MCP_REQUEST_TIMEOUT_MS`, `MCP_MAX_REQUEST_BYTES`, and
@@ -158,7 +167,7 @@ and evaluation gates, and take a custom-format database backup:
 ```sh
 for p in facilitator mcp seller-kit; do ( cd "$p" && npm ci --ignore-scripts && npm run verify ); done
 node --experimental-strip-types eval/run.ts --check
-pg_dump --format=custom --file=/var/backups/x402f-before-upgrade.dump "$DATABASE_URL"
+pg_dump --format=custom --file=/var/backups/aether-before-upgrade.dump "$DATABASE_URL"
 scripts/compose.sh build --pull facilitator mcp
 scripts/compose.sh up -d facilitator mcp
 curl -fsS http://127.0.0.1:8402/health | python3 -m json.tool
@@ -175,8 +184,8 @@ of the failed database for reconciliation, then restore the pre-upgrade backup:
 
 ```sh
 scripts/compose.sh stop facilitator mcp
-pg_dump --format=custom --file=/var/backups/x402f-failed-upgrade.dump "$DATABASE_URL"
-pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL" /var/backups/x402f-before-upgrade.dump
+pg_dump --format=custom --file=/var/backups/aether-failed-upgrade.dump "$DATABASE_URL"
+pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL" /var/backups/aether-before-upgrade.dump
 scripts/compose.sh up -d facilitator mcp
 curl -fsS http://127.0.0.1:8402/health | python3 -m json.tool
 ```

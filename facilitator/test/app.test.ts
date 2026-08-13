@@ -55,7 +55,7 @@ describe("createApp", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
       status: "ok",
-      service: "x402-stellar-facilitator",
+      service: "Aether",
       networks: [],
       db: "not_configured",
       catalog: { listings: 0 },
@@ -74,7 +74,7 @@ describe("createApp", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
       status: "degraded",
-      service: "x402-stellar-facilitator",
+      service: "Aether",
       networks: [],
       db: "error",
       catalog: { listings: 0 },
@@ -396,7 +396,7 @@ describe("createApp", () => {
 
     await expect(response.json()).resolves.toEqual({
       status: "ok",
-      service: "x402-stellar-facilitator",
+      service: "Aether",
       networks: {
         "stellar:testnet": {
           rpc: "ok",

@@ -111,7 +111,7 @@ async function main(): Promise<void> {
   }
 
   const server = serve({ fetch: app.fetch, port: config.port }, () => {
-    console.log(`x402-stellar-facilitator listening on :${config.port}`);
+    console.log(`Aether listening on :${config.port}`);
   });
   let stopping = false;
   const stop = () => {

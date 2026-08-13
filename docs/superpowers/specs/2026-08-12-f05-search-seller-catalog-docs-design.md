@@ -112,8 +112,8 @@ default lexical `--check` mode.
 
 ## Seller kit
 
-`seller-kit/` is an independently installable, private, publish-shaped ESM package named
-`x402-stellar-seller-kit`. It follows the MCP package conventions: Node 22, strict
+`seller-kit/` is an independently installable, publishable ESM package named
+`@codestrux/aether-seller-kit`. It follows the MCP package conventions: Node 22, strict
 TypeScript, exact dependencies, `src` to `dist`, Vitest, dry-run packing, README, and a
 file allowlist.
 
@@ -138,7 +138,7 @@ development-only local dependency. A round-trip test proves that a valid declara
 reaches facilitator validation without mutation.
 
 `examples/seller-hono` receives its own manifest with
-`"x402-stellar-seller-kit": "file:../../seller-kit"`, uses both exported helpers, and
+`"@codestrux/aether-seller-kit": "file:../../seller-kit"`, uses both exported helpers, and
 retains the current extension-forwarding compatibility behavior until the upstream kit
 provides native hooks.
 

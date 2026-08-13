@@ -25,8 +25,8 @@ import {
   type ToolDefinition,
 } from "./tools.js";
 
-const SERVER_NAME = "x402-stellar-bazaar-mcp";
-const SERVER_VERSION = "0.0.0";
+const SERVER_NAME = "@codestrux/aether-mcp";
+const SERVER_VERSION = "0.1.0";
 
 type SafeCompare = (
   left: NodeJS.ArrayBufferView,

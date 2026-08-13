@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { validateBazaarExtension } from "x402-stellar-facilitator/src/bazaar/validate.ts";
+import { validateBazaarExtension } from "@codestrux/aether-facilitator/src/bazaar/validate.ts";
 
 import {
   SellerDiscoveryError,

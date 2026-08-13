@@ -10,10 +10,10 @@ There are two postures. Hosted HTTP exposes only `bazaar_search` and
 `x402_quote`, `bazaar_call`, and `x402_budget_status`, reading the Stellar seed
 only from its process environment.
 
-## 1. Install `x402-stellar-bazaar-mcp`
+## 1. Install `@codestrux/aether-mcp`
 
-The package remains private until publication. Build and install the local
-publish-shaped package from the repository root:
+The package is publishable at version `0.1.0`. Build and install the local
+package from the repository root:
 
 ```sh
 ( cd mcp && npm ci --ignore-scripts && npm run verify )
@@ -23,7 +23,7 @@ npm install --global ./mcp
 After publication, use:
 
 ```sh
-npm install --global x402-stellar-bazaar-mcp
+npm install --global @codestrux/aether-mcp
 ```
 
 For self-custody, launch the harness from an environment that already contains
@@ -54,7 +54,7 @@ use their user-only secret facility.
 Claude Code:
 
 ```sh
-claude mcp add --transport stdio --scope user x402-stellar-bazaar -- x402-stellar-bazaar-mcp
+claude mcp add --transport stdio --scope user x402-stellar-bazaar -- aether-mcp
 ```
 
 Claude Desktop, in the user `claude_desktop_config.json`:
@@ -63,7 +63,7 @@ Claude Desktop, in the user `claude_desktop_config.json`:
 {
   "mcpServers": {
     "x402-stellar-bazaar": {
-      "command": "x402-stellar-bazaar-mcp",
+      "command": "aether-mcp",
       "args": []
     }
   }
@@ -76,7 +76,7 @@ Cursor, in global `~/.cursor/mcp.json`:
 {
   "mcpServers": {
     "x402-stellar-bazaar": {
-      "command": "x402-stellar-bazaar-mcp",
+      "command": "aether-mcp",
       "args": []
     }
   }
@@ -91,7 +91,7 @@ VS Code uses `servers`, not `mcpServers`, in user configuration or
   "servers": {
     "x402-stellar-bazaar": {
       "type": "stdio",
-      "command": "x402-stellar-bazaar-mcp",
+      "command": "aether-mcp",
       "args": []
     }
   }
@@ -99,13 +99,13 @@ VS Code uses `servers`, not `mcpServers`, in user configuration or
 ```
 
 For discovery-only hosted use, replace the stdio object with the harness's HTTP
-form pointing to `http://127.0.0.1:8403/mcp`. For example, Claude Desktop and
-Cursor use `{"type":"http","url":"http://127.0.0.1:8403/mcp"}`; VS Code
+form pointing to `https://aether.codestrux.tech/mcp`. For example, Claude Desktop and
+Cursor use `{"type":"http","url":"https://aether.codestrux.tech/mcp"}`; VS Code
 places the same object under `servers`. The operator supplies any bearer token
 out of band. The hosted server's exact agent instructions are available at:
 
 ```sh
-curl -fsS http://127.0.0.1:8403/skill
+curl -fsS https://aether.codestrux.tech/skill
 ```
 
 ## 3. Search

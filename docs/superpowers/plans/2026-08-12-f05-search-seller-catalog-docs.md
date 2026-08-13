@@ -472,7 +472,7 @@ Run: `scripts/secret-scan.sh && scripts/license-check.sh`
 
 ```sh
 scripts/dev-stack.sh up
-( cd facilitator && DATABASE_URL=postgres://x402f:x402f-local@127.0.0.1:5434/x402f npm test )
+( cd facilitator && DATABASE_URL=postgres://aether:aether-local@127.0.0.1:5434/aether npm test )
 ```
 
 - [ ] **Step 4: Run the exact eval check and threshold assertion**

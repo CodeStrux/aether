@@ -1,32 +1,35 @@
 {
-  "name": "x402-stellar-bazaar-mcp",
-  "version": "0.0.0",
+  "name": "@codestrux/aether-mcp",
+  "version": "0.1.0",
   "description": "Discover x402 Stellar Bazaar resources and pay from a self-custody MCP agent.",
-  "private": true,
   "type": "module",
   "license": "Apache-2.0",
+  "repository": "https://github.com/CodeStrux/aether",
+  "homepage": "https://aether.codestrux.tech",
   "main": "dist/main.js",
   "bin": {
-    "x402-stellar-bazaar-mcp": "dist/main.js"
+    "aether-mcp": "dist/main.js"
   },
   "files": [
     "dist",
     "README.md",
-    "SKILL.md"
+    "LICENSE"
   ],
   "keywords": [
-    "mcp",
     "x402",
     "stellar",
-    "bazaar"
+    "facilitator",
+    "bazaar",
+    "payments",
+    "mcp"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node --input-type=module -e \"import { copyFileSync } from 'node:fs'; copyFileSync('SKILL.md', 'dist/SKILL.md')\"",
     "test": "vitest run",
-    "pack:check": "npm pack --dry-run --json --cache /tmp/x402-stellar-bazaar-mcp-npm-cache > /dev/null",
+    "pack:check": "npm pack --dry-run --json --cache /tmp/aether-mcp-npm-cache > /dev/null",
     "start": "node dist/main.js",
     "verify": "npm run build && npm run test && npm run pack:check"
   },

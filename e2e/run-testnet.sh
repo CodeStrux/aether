@@ -58,20 +58,20 @@ say "starting local facilitator stack"
 # Do not leak those keys into the upstream harness or its child components.
 unset STELLAR_TESTNET_CHANNEL_SECRETS STELLAR_TESTNET_FEE_SECRET
 "$ROOT/e2e/install-upstream-proxy.sh"
-say "discovered external facilitator name: x402-stellar-facilitator"
+say "discovered external facilitator name: aether"
 
 if [ ! -d "$UPSTREAM/node_modules" ]; then
   say "installing upstream E2E dependencies"
   (cd "$UPSTREAM" && corepack pnpm install)
 fi
-if [ ! -f "$UPSTREAM/node_modules/.x402f-setup-complete" ]; then
+if [ ! -f "$UPSTREAM/node_modules/.aether-setup-complete" ]; then
   # setup.sh builds every language's components and hard-fails on machines without Go/uv.
   # The Stellar family is TypeScript-only and its components run via tsx with no build; the
   # two build-requiring pieces are the workspace SDK dists and the next server. Build exactly
   # those and tolerate setup.sh's per-component failures elsewhere.
   (cd "$UPSTREAM/../typescript" && corepack pnpm install && corepack pnpm build)
   (cd "$UPSTREAM/servers/typescript/http/next" && corepack pnpm build)
-  touch "$UPSTREAM/node_modules/.x402f-setup-complete"
+  touch "$UPSTREAM/node_modules/.aether-setup-complete"
 fi
 
 probe_pid=""
@@ -85,7 +85,7 @@ cleanup_probe() {
 }
 
 say "probing proxy-to-facilitator forwarding"
-PORT=8411 X402F_BASE_URL=http://127.0.0.1:8402 node --experimental-strip-types "$ROOT/e2e/proxy/index.ts" >"$probe_log" 2>&1 &
+PORT=8411 AETHER_BASE_URL=http://127.0.0.1:8402 node --experimental-strip-types "$ROOT/e2e/proxy/index.ts" >"$probe_log" 2>&1 &
 probe_pid=$!
 for _ in $(seq 1 20); do
   if curl -fsS http://127.0.0.1:8411/health >/dev/null 2>&1; then
@@ -97,7 +97,7 @@ done
 cleanup_probe
 probe_pid=""
 
-selector=(corepack pnpm test --testnet --families=stellar --facilitators=x402-stellar-facilitator -v)
+selector=(corepack pnpm test --testnet --families=stellar --facilitators=aether -v)
 printf 'selector: %q ' "${selector[@]}" | tee -a "$log_file"
 printf '\nbootstrap_status: %s\nproxy_probe_reached: %s\n' "$bootstrap_status" "$probe_reached" | tee -a "$log_file"
 
@@ -137,7 +137,7 @@ git -C "$UPSTREAM" diff --cached --quiet || die "upstream gained staged edits"
 
 if [ "$suite_status" -ne 0 ]; then
   if grep -Eqi 'no (matching )?(facilitator|scenario)|facilitator[^[:cntrl:]]*(not found|unknown)' "$log_file"; then
-    printf 'expected discovered facilitator selector: x402-stellar-facilitator\n' >&2
+    printf 'expected discovered facilitator selector: aether\n' >&2
   fi
   exit "$suite_status"
 fi
