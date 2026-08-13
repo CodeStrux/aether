@@ -26,6 +26,8 @@ describe("parseConfig", () => {
     expect(config.port).toBe(8402);
     expect(config.settleLockTimeoutMs).toBe(65_000);
     expect(config.idempotencySweepMs).toBe(5_000);
+    expect(config.bazaarIngestBudgetMs).toBe(250);
+    expect(config.bazaarSearchArrayKey).toBe("both");
   });
 
   it("disables the idempotency sweeper by default only in tests", () => {
@@ -45,6 +47,18 @@ describe("parseConfig", () => {
       STELLAR_TESTNET_FEE_SECRET: "",
     });
     expect(config.networks.testnet?.feeSecret).toBeUndefined();
+  });
+
+  it.each([
+    ["BAZAAR_INGEST_BUDGET_MS", "0"],
+    ["BAZAAR_INGEST_BUDGET_MS", "5001"],
+    ["BAZAAR_SEARCH_ARRAY_KEY", "legacy"],
+  ])("rejects invalid Bazaar configuration %s", (variable, value) => {
+    expect(() => parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      [variable]: value,
+    })).toThrow(new ConfigError(variable));
   });
 
   it.each([

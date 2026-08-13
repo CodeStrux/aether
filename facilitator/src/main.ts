@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 
 import { createApp } from "./app.js";
+import { createBazaarCatalog } from "./bazaar/index.js";
 import { parseConfig, redactSecrets } from "./config.js";
 import { runMigrations } from "./db/migrate.js";
 import { createStellarNetworkEngine } from "./engine.js";
@@ -28,6 +29,10 @@ async function main(): Promise<void> {
   const settlementStore = createSettlementStore(pool, {
     lockTimeoutMs: config.settleLockTimeoutMs,
   });
+  const catalog = createBazaarCatalog(pool, {
+    ingestBudgetMs: config.bazaarIngestBudgetMs,
+    searchArrayKey: config.bazaarSearchArrayKey,
+  });
   for (const pending of await settlementStore.pendingSubmissions()) {
     const engine = engineByNetwork.get(pending.network as "stellar:testnet" | "stellar:pubnet");
     if (!engine || !engine.recoverSubmission(
@@ -47,6 +52,7 @@ async function main(): Promise<void> {
   const app = createApp({
     engines,
     settlementStore,
+    catalog,
     checkDb: async () => {
       await pool.query("select 1");
     },

@@ -20,6 +20,8 @@ export type AppConfig = Readonly<{
   settleLockTimeoutMs: number;
   idempotencySweepMs: number;
   staleSubmittingMs: number;
+  bazaarIngestBudgetMs: number;
+  bazaarSearchArrayKey: "resources" | "items" | "both";
 }>;
 
 export class ConfigError extends Error {
@@ -160,6 +162,16 @@ export function parseConfig(env: Record<string, string | undefined> = process.en
       numberVariable(300_000, 1),
       env.STALE_SUBMITTING_MS,
       "STALE_SUBMITTING_MS",
+    ),
+    bazaarIngestBudgetMs: parseVariable(
+      numberVariable(250, 1, 5_000),
+      env.BAZAAR_INGEST_BUDGET_MS,
+      "BAZAAR_INGEST_BUDGET_MS",
+    ),
+    bazaarSearchArrayKey: parseVariable(
+      z.enum(["resources", "items", "both"]).default("both"),
+      env.BAZAAR_SEARCH_ARRAY_KEY,
+      "BAZAAR_SEARCH_ARRAY_KEY",
     ),
   });
 }

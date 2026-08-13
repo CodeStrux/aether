@@ -35,7 +35,49 @@ addresses are advertised.
 
 ## Discovery trust boundary
 
-Filled by f02.
+Every Bazaar field is client-controlled even when it originally came from a
+seller's 402 challenge: the payer can alter `resource`, `extensions.bazaar`, or
+the schema before sending `/verify` or `/settle`. The facilitator therefore
+does not treat a well-formed extension as an ownership assertion. A successful
+payment proves that the submitted authorization paid the listed `payTo`; it
+does not prove that `payTo` owns the hostname, that the advertised output is
+truthful, or that the URL remains available.
+
+`src/bazaar/validate.ts` accepts only Draft 2020-12 schema documents, scans the
+whole document before compilation, and rejects every `$ref` or `$id` that is
+not a same-document `#` fragment. Ajv is used synchronously with no
+`loadSchema`, so validation cannot fetch an attacker URL or read a local file.
+Because Ajv runs synchronously, Bazaar v0 admits only a deliberately linear
+JSON Schema subset. Native-regex keywords (`pattern`, `patternProperties`),
+pairwise array checks (`uniqueItems`), `contains`, branching/combinator and
+conditional keywords, dynamic-reference and legacy `$recursive*` keywords, and enums over
+100 values
+are rejected before compilation. The schema scan is iterative and bounded to
+2,048 nodes and depth 32; the independent `info` instance scan is bounded to
+4,096 nodes and depth 32. An RE2-backed, terminable validation worker is
+required before this subset can safely expand. The schema must require `input`,
+require `input.type`, and pin its discriminator with `const`; the submitted
+`info` must validate against it and independently pass the HTTP query/body or
+MCP structural union.
+
+Dynamic route templates are percent-decoded before checks for traversal and
+scheme injection. An invalid template is discarded and the concrete URL path
+is used. Resource URLs must be absolute HTTP(S) URLs without userinfo. The
+catalog never fetches resource or icon URLs during verify, ingest, listing, or
+search. `iconUrl` is only display metadata: it is soft-dropped for IP literals,
+loopback aliases, numeric/hex host forms, credentials, invalid protocols, or
+control characters after percent-decoding and IDN normalization. Any future UI
+that fetches icons needs its own DNS-rebinding-safe image proxy, response-size
+limit, media-type validation, and cache; this validation alone is not an SSRF
+fetch policy.
+
+`/verify` performs only CPU validation and cannot receive a catalog store.
+Catalog writes run only after a successful `/settle`, including successful
+replays that repair an earlier missed write. The write has a 250 ms default
+budget and a matching PostgreSQL statement timeout; failure yields
+`processing` in `EXTENSION-RESPONSES` and never changes the settlement JSON.
+Malformed Bazaar data is reported as `rejected` but does not turn an otherwise
+valid payment into a refusal.
 
 ## Key handling
 
@@ -85,7 +127,38 @@ through unchanged.
 
 ## Catalog poisoning
 
-Filled by f02.
+Settlement supplies an economic spam floor, not editorial trust. Listings are
+uniquely keyed by `(network, resource_url, coalesce(tool_name,''), pay_to)`, so
+a second recipient claiming an existing URL becomes a visibly separate row
+rather than overwriting the first seller. MCP servers additionally require the
+tool name because many tools share one endpoint. Replaying the same settlement
+transaction is idempotent for both listings and rejected-event logging; a later
+paid call advances `times_seen`, `version`, and `last_seen_at`. The on-chain
+transaction hash and last-seen requirements remain attached to the row for
+auditability.
+
+Provider metadata is deliberately constrained before indexing. Invalid
+`serviceName`, tag entries, `iconUrl`, and route templates are dropped
+field-by-field, with the drop rules recorded on the listing event. Tags are
+printable ASCII, bounded to five, and deduplicated case-insensitively, limiting
+tag stuffing. Parameter search text comes only from description strings in the
+validated input-schema subtree. Delisted rows are excluded from both list and
+search; moderation actions and listing lifecycle events are append-only audit
+records.
+
+Lexical search stays inside PostgreSQL. Candidate retrieval requires weighted
+full-text matching or service/tool-name trigram similarity above 0.3, then uses
+the committed lexical, trigram, recency, and popularity coefficients. Recency
+decay and logarithmic popularity reduce—but cannot eliminate—ranking games.
+The frozen evaluation corpus includes near names, tag stuffing, stale rows,
+MCP tools, and same-URL/different-payee cases. Operators should rate-limit
+discovery and payment endpoints, monitor rejection/search logs, investigate
+bursts of new payees or URLs, and use the delist/restore audit path for abuse.
+Search logs contain raw user query text and therefore may contain accidental
+personal or confidential data; restrict database access and establish a short
+retention/deletion policy appropriate to the deployment. A search-log write
+failure returns the ranked page with `partialResults:true` rather than turning
+discovery into a misleading outage.
 
 ## Denial of service
 

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "gitSha": "nogit",
+  "generatedAt": "2026-08-12T07:06:44.066Z",
+  "metrics": {
+    "ndcgAt10": 0.6055637947952194,
+    "mrrAt10": 0.5916666666666667,
+    "recallAt50": 0.6416666666666667,
+    "zeroResultRate": 0.3333333333333333,
+    "queries": 60
+  },
+  "byClass": {
+    "capability": {
+      "ndcgAt10": 0,
+      "mrrAt10": 0,
+      "recallAt50": 0,
+      "zeroResultRate": 0.9,
+      "queries": 10
+    },
+    "exact-name": {
+      "ndcgAt10": 1,
+      "mrrAt10": 1,
+      "recallAt50": 1,
+      "zeroResultRate": 0,
+      "queries": 10
+    },
+    "mcp-tool": {
+      "ndcgAt10": 0.7785578521428745,
+      "mrrAt10": 0.7,
+      "recallAt50": 1,
+      "zeroResultRate": 0,
+      "queries": 10
+    },
+    "misspelling": {
+      "ndcgAt10": 0.8917319412712956,
+      "mrrAt10": 0.9,
+      "recallAt50": 0.85,
+      "zeroResultRate": 0.1,
+      "queries": 10
+    },
+    "parameter-centric": {
+      "ndcgAt10": 0.9630929753571458,
+      "mrrAt10": 0.95,
+      "recallAt50": 1,
+      "zeroResultRate": 0,
+      "queries": 10
+    },
+    "task-phrasing": {
+      "ndcgAt10": 0,
+      "mrrAt10": 0,
+      "recallAt50": 0,
+      "zeroResultRate": 1,
+      "queries": 10
+    }
+  }
+}

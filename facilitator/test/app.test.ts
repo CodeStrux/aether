@@ -58,6 +58,7 @@ describe("createApp", () => {
       service: "x402-stellar-facilitator",
       networks: [],
       db: "not_configured",
+      catalog: { listings: 0 },
     });
   });
 
@@ -76,6 +77,7 @@ describe("createApp", () => {
       service: "x402-stellar-facilitator",
       networks: [],
       db: "error",
+      catalog: { listings: 0 },
     });
   });
 
@@ -108,7 +110,7 @@ describe("createApp", () => {
         { x402Version: 2, scheme: "exact", network: "stellar:testnet", extra: { areFeesSponsored: true } },
         { x402Version: 2, scheme: "exact", network: "stellar:pubnet", extra: { areFeesSponsored: true } },
       ],
-      extensions: [],
+      extensions: ["bazaar"],
       signers: { "stellar:*": ["Gchannel", "Gfee", "Gpubnet"] },
     });
   });
@@ -404,6 +406,7 @@ describe("createApp", () => {
         },
       },
       db: "ok",
+      catalog: { listings: 0 },
     });
   });
 });

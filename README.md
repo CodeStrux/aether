@@ -2,7 +2,9 @@
 
 This repository is the deployable home of an x402 facilitator and Bazaar discovery layer for Stellar. It is intended to support Stellar testnet and pubnet and to be self-hostable.
 
-Status: **pre-alpha scaffold**. Payment, settlement, and discovery behavior is not implemented yet.
+Status: **pre-alpha**. Exact Stellar verification and settlement, durable channel
+coordination, and Bazaar catalog/discovery are implemented; live testnet evidence remains
+an explicit operational release gate.
 
 ## Quickstart
 

@@ -2,6 +2,16 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { PaymentPayloadV2Schema, PaymentRequirementsV2Schema } from "@x402/core/schemas";
 
+import {
+  InvalidDiscoveryCursorError,
+  type BazaarCatalog,
+  type CatalogOutcome,
+} from "./bazaar/index.js";
+import { withExtensionResponse } from "./bazaar/extension-response.js";
+import {
+  sanitizeBazaarPayloadForCore,
+  validateForVerify,
+} from "./bazaar/ingest.js";
 import type { ChannelHealth } from "./channels.js";
 import type {
   SettlementContext,
@@ -71,11 +81,14 @@ export interface AppDependencies {
   engines?: Iterable<AppEngine>;
   settlementStore?: AppSettlementStore;
   replayKey?: (payload: unknown) => string;
+  catalog?: BazaarCatalog;
 }
 
 type PaymentRequest = Readonly<{
   x402Version: 2;
   paymentPayload: Record<string, unknown>;
+  catalogPayload: unknown;
+  catalogOutcome?: CatalogOutcome;
   paymentRequirements: Record<string, unknown> & { network: string };
 }>;
 
@@ -131,7 +144,11 @@ function mismatchReason(
 
 async function parsePaymentRequest(context: Context): Promise<
   | { request: PaymentRequest }
-  | { reason: RejectionReason; network?: string }
+  | {
+    reason: RejectionReason;
+    network?: string;
+    catalogOutcome?: CatalogOutcome;
+  }
 > {
   let body: unknown;
   try {
@@ -142,27 +159,40 @@ async function parsePaymentRequest(context: Context): Promise<
   const record = asRecord(body);
   if (!record) return { reason: REASON.INVALID_PAYLOAD };
 
+  const catalogOutcome = validateForVerify(record.paymentPayload);
   const requirementsRecord = asRecord(record.paymentRequirements);
   const network = typeof requirementsRecord?.network === "string"
     ? requirementsRecord.network
     : undefined;
-  if (record.x402Version === undefined) return { reason: REASON.INVALID_PAYLOAD, network };
+  if (record.x402Version === undefined) {
+    return { reason: REASON.INVALID_PAYLOAD, network, catalogOutcome };
+  }
   if (record.x402Version !== 2) {
-    return { reason: REASON.INVALID_X402_VERSION, network };
+    return { reason: REASON.INVALID_X402_VERSION, network, catalogOutcome };
   }
 
-  const payload = PaymentPayloadV2Schema.safeParse(record.paymentPayload);
-  if (!payload.success) return { reason: REASON.INVALID_PAYLOAD, network };
+  const payload = PaymentPayloadV2Schema.safeParse(
+    sanitizeBazaarPayloadForCore(record.paymentPayload),
+  );
+  if (!payload.success) return { reason: REASON.INVALID_PAYLOAD, network, catalogOutcome };
   const requirements = PaymentRequirementsV2Schema.safeParse(record.paymentRequirements);
-  if (!requirements.success) return { reason: REASON.INVALID_PAYMENT_REQUIREMENTS, network };
+  if (!requirements.success) {
+    return { reason: REASON.INVALID_PAYMENT_REQUIREMENTS, network, catalogOutcome };
+  }
   if (requirements.data.scheme !== "exact") {
-    return { reason: REASON.INVALID_SCHEME, network: requirements.data.network };
+    return {
+      reason: REASON.INVALID_SCHEME,
+      network: requirements.data.network,
+      catalogOutcome,
+    };
   }
 
   return {
     request: {
       x402Version: 2,
       paymentPayload: payload.data,
+      catalogPayload: record.paymentPayload,
+      catalogOutcome,
       paymentRequirements: requirements.data,
     },
   };
@@ -175,6 +205,98 @@ function paymentBodyLimit(kind: "verify" | "settle", engines: ReadonlyMap<string
       ? context.json({ isValid: false, invalidReason: REASON.INVALID_PAYLOAD })
       : context.json(settleFailure(fallbackNetwork(engines), REASON.INVALID_PAYLOAD)),
   });
+}
+
+function paymentJson(
+  context: Context,
+  value: Record<string, unknown>,
+  outcome: CatalogOutcome | undefined,
+): Response {
+  return withExtensionResponse(context.json(value), outcome);
+}
+
+async function catalogSuccessfulSettlement(
+  catalog: BazaarCatalog | undefined,
+  request: PaymentRequest,
+  response: SettlementResult,
+): Promise<CatalogOutcome | undefined> {
+  if (
+    response.success !== true ||
+    typeof response.transaction !== "string" ||
+    response.transaction.length === 0 ||
+    request.catalogOutcome === undefined
+  ) return request.catalogOutcome;
+  if (!catalog) return request.catalogOutcome;
+  try {
+    return await catalog.catalog(
+      request.catalogPayload,
+      request.paymentRequirements,
+      response.transaction,
+    ) ?? request.catalogOutcome;
+  } catch {
+    return request.catalogOutcome.status === "rejected"
+      ? request.catalogOutcome
+      : { status: "processing" };
+  }
+}
+
+type DiscoveryFilters = Readonly<{
+  type?: "http" | "mcp";
+  payTo?: string;
+  scheme?: string;
+  network?: string;
+  extensions?: string;
+}>;
+
+type ParsedDiscovery<T> = { value: T } | { reason: RejectionReason };
+
+function boundedInteger(
+  value: string | undefined,
+  fallback: number,
+  minimum: number,
+  maximum: number,
+  reason: RejectionReason,
+): ParsedDiscovery<number> {
+  if (value === undefined) return { value: fallback };
+  if (!/^\d+$/u.test(value)) return { reason };
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= minimum && parsed <= maximum
+    ? { value: parsed }
+    : { reason };
+}
+
+function validFilter(value: string, maximum: number): boolean {
+  return value.length > 0 && value.length <= maximum && !/[\x00-\x1f\x7f]/u.test(value);
+}
+
+function discoveryFilters(context: Context): ParsedDiscovery<DiscoveryFilters> {
+  const type = context.req.query("type");
+  if (type !== undefined && type !== "http" && type !== "mcp") {
+    return { reason: REASON.INVALID_DISCOVERY_FILTER };
+  }
+  const payTo = context.req.query("payTo");
+  const scheme = context.req.query("scheme");
+  const network = context.req.query("network");
+  const extensions = context.req.query("extensions");
+  if (
+    (payTo !== undefined && !validFilter(payTo, 256)) ||
+    (scheme !== undefined && !validFilter(scheme, 64)) ||
+    (network !== undefined && !validFilter(network, 128)) ||
+    (extensions !== undefined && !validFilter(extensions, 64))
+  ) return { reason: REASON.INVALID_DISCOVERY_FILTER };
+  return {
+    value: {
+      ...(type === undefined ? {} : { type }),
+      ...(payTo === undefined ? {} : { payTo }),
+      ...(scheme === undefined ? {} : { scheme }),
+      ...(network === undefined ? {} : { network }),
+      ...(extensions === undefined ? {} : { extensions }),
+    },
+  };
+}
+
+function discoveryError(context: Context, errorReason: RejectionReason, status: 400 | 503) {
+  return context.json({ errorReason }, status);
 }
 
 export function createApp(deps: AppDependencies) {
@@ -196,61 +318,103 @@ export function createApp(deps: AppDependencies) {
       kinds.push(...supported.kinds);
       for (const signer of supported.signers["stellar:*"]) signers.add(signer);
     }
-    return context.json({ kinds, extensions: [], signers: { "stellar:*": [...signers] } });
+    return context.json({ kinds, extensions: ["bazaar"], signers: { "stellar:*": [...signers] } });
   });
 
   app.post("/verify", paymentBodyLimit("verify", engines), async (context) => {
     const parsed = await parsePaymentRequest(context);
     if ("reason" in parsed) {
-      return context.json({ isValid: false, invalidReason: parsed.reason });
+      return paymentJson(
+        context,
+        { isValid: false, invalidReason: parsed.reason },
+        parsed.catalogOutcome,
+      );
     }
-    const { paymentPayload, paymentRequirements } = parsed.request;
+    const { paymentPayload, paymentRequirements, catalogOutcome } = parsed.request;
     const engine = engines.get(paymentRequirements.network);
     if (!engine) {
-      return context.json({ isValid: false, invalidReason: REASON.INVALID_NETWORK });
+      return paymentJson(
+        context,
+        { isValid: false, invalidReason: REASON.INVALID_NETWORK },
+        catalogOutcome,
+      );
     }
     if (!requirementsMatch(paymentPayload, paymentRequirements)) {
-      return context.json({
-        isValid: false,
-        invalidReason: mismatchReason(paymentPayload, paymentRequirements),
-      });
+      return paymentJson(
+        context,
+        {
+          isValid: false,
+          invalidReason: mismatchReason(paymentPayload, paymentRequirements),
+        },
+        catalogOutcome,
+      );
     }
     try {
       const response = await engine.verify(paymentPayload, paymentRequirements);
-      if (response.isValid) return context.json(response);
-      return context.json({
-        ...response,
-        invalidReason: normalizeReason(response.invalidReason, "verification"),
-      });
+      if (response.isValid) return paymentJson(context, response, catalogOutcome);
+      return paymentJson(
+        context,
+        {
+          ...response,
+          invalidReason: normalizeReason(response.invalidReason, "verification"),
+        },
+        catalogOutcome,
+      );
     } catch {
-      return context.json({ isValid: false, invalidReason: REASON.UNEXPECTED_VERIFY_ERROR });
+      return paymentJson(
+        context,
+        { isValid: false, invalidReason: REASON.UNEXPECTED_VERIFY_ERROR },
+        catalogOutcome,
+      );
     }
   });
 
   app.post("/settle", paymentBodyLimit("settle", engines), async (context) => {
     const parsed = await parsePaymentRequest(context);
     if ("reason" in parsed) {
-      return context.json(settleFailure(parsed.network ?? fallbackNetwork(engines), parsed.reason));
+      return paymentJson(
+        context,
+        settleFailure(parsed.network ?? fallbackNetwork(engines), parsed.reason),
+        parsed.catalogOutcome,
+      );
     }
-    const { paymentPayload, paymentRequirements } = parsed.request;
+    const { paymentPayload, paymentRequirements, catalogOutcome } = parsed.request;
     const network = paymentRequirements.network;
     const engine = engines.get(network);
-    if (!engine) return context.json(settleFailure(network, REASON.INVALID_NETWORK));
+    if (!engine) {
+      return paymentJson(
+        context,
+        settleFailure(network, REASON.INVALID_NETWORK),
+        catalogOutcome,
+      );
+    }
     if (!requirementsMatch(paymentPayload, paymentRequirements)) {
-      return context.json(settleFailure(
-        network,
-        mismatchReason(paymentPayload, paymentRequirements),
-      ));
+      return paymentJson(
+        context,
+        settleFailure(network, mismatchReason(paymentPayload, paymentRequirements)),
+        catalogOutcome,
+      );
     }
     if (!deps.settlementStore) {
-      return context.json(settleFailure(network, REASON.UNEXPECTED_SETTLE_ERROR));
+      return paymentJson(
+        context,
+        settleFailure(network, REASON.UNEXPECTED_SETTLE_ERROR),
+        catalogOutcome,
+      );
     }
 
     try {
       const authKey = (deps.replayKey ?? stellarReplayKey)(paymentPayload);
       const payloadHash = canonicalPayloadHash({ paymentPayload, paymentRequirements });
       const existing = await deps.settlementStore.lookup?.(authKey, payloadHash, network);
-      if (existing?.state === "completed") return context.json(existing.response);
+      if (existing?.state === "completed") {
+        const outcome = await catalogSuccessfulSettlement(
+          deps.catalog,
+          parsed.request,
+          existing.response,
+        );
+        return paymentJson(context, existing.response, outcome);
+      }
       if (existing?.state === "submitting") {
         const response = await deps.settlementStore.settle(
           authKey,
@@ -260,7 +424,8 @@ export function createApp(deps: AppDependencies) {
             throw new Error("A submitting replay record unexpectedly became claimable");
           },
         );
-        return context.json(response);
+        const outcome = await catalogSuccessfulSettlement(deps.catalog, parsed.request, response);
+        return paymentJson(context, response, outcome);
       }
 
       // Verification is read-only. Run it before minting durable replay state
@@ -268,13 +433,17 @@ export function createApp(deps: AppDependencies) {
       // cannot grow either resource.
       const verified = await engine.verify(paymentPayload, paymentRequirements);
       if (!verified.isValid) {
-        return context.json({
-          ...settleFailure(
-            network,
-            normalizeReason(verified.invalidReason, "verification"),
-          ),
-          ...(typeof verified.payer === "string" ? { payer: verified.payer } : {}),
-        });
+        return paymentJson(
+          context,
+          {
+            ...settleFailure(
+              network,
+              normalizeReason(verified.invalidReason, "verification"),
+            ),
+            ...(typeof verified.payer === "string" ? { payer: verified.payer } : {}),
+          },
+          catalogOutcome,
+        );
       }
       const response = await deps.settlementStore.settle(
         authKey,
@@ -289,26 +458,100 @@ export function createApp(deps: AppDependencies) {
           network,
         ),
       );
-      return context.json(response);
+      const outcome = await catalogSuccessfulSettlement(deps.catalog, parsed.request, response);
+      return paymentJson(context, response, outcome);
     } catch (error) {
       const errorReason = error instanceof ReplayExtractionError
         ? REASON.INVALID_EXACT_STELLAR_PAYLOAD_MALFORMED
         : error instanceof IdempotencyConflictError
           ? REASON.INVALID_TRANSACTION_STATE
           : REASON.UNEXPECTED_SETTLE_ERROR;
-      return context.json(settleFailure(network, errorReason));
+      return paymentJson(context, settleFailure(network, errorReason), catalogOutcome);
+    }
+  });
+
+  app.get("/discovery/resources", async (context) => {
+    if (!deps.catalog) return discoveryError(context, REASON.DISCOVERY_UNAVAILABLE, 503);
+    const filters = discoveryFilters(context);
+    if ("reason" in filters) return discoveryError(context, filters.reason, 400);
+    const limit = boundedInteger(
+      context.req.query("limit"),
+      20,
+      1,
+      100,
+      REASON.INVALID_DISCOVERY_LIMIT,
+    );
+    if ("reason" in limit) return discoveryError(context, limit.reason, 400);
+    const offset = boundedInteger(
+      context.req.query("offset"),
+      0,
+      0,
+      Number.MAX_SAFE_INTEGER,
+      REASON.INVALID_DISCOVERY_OFFSET,
+    );
+    if ("reason" in offset) return discoveryError(context, offset.reason, 400);
+    try {
+      return context.json(await deps.catalog.list({
+        ...filters.value,
+        limit: limit.value,
+        offset: offset.value,
+      }));
+    } catch {
+      return discoveryError(context, REASON.DISCOVERY_UNAVAILABLE, 503);
+    }
+  });
+
+  app.get("/discovery/search", async (context) => {
+    if (!deps.catalog) return discoveryError(context, REASON.DISCOVERY_UNAVAILABLE, 503);
+    const query = context.req.query("query")?.trim();
+    if (!query || query.length > 512 || /[\x00-\x1f\x7f]/u.test(query)) {
+      return discoveryError(context, REASON.INVALID_DISCOVERY_QUERY, 400);
+    }
+    const filters = discoveryFilters(context);
+    if ("reason" in filters) return discoveryError(context, filters.reason, 400);
+    const limit = boundedInteger(
+      context.req.query("limit"),
+      20,
+      1,
+      100,
+      REASON.INVALID_DISCOVERY_LIMIT,
+    );
+    if ("reason" in limit) return discoveryError(context, limit.reason, 400);
+    const cursor = context.req.query("cursor");
+    if (cursor !== undefined && (cursor.length === 0 || cursor.length > 4_096)) {
+      return discoveryError(context, REASON.INVALID_DISCOVERY_CURSOR, 400);
+    }
+    try {
+      return context.json(await deps.catalog.search({
+        query,
+        ...filters.value,
+        limit: limit.value,
+        ...(cursor === undefined ? {} : { cursor }),
+      }));
+    } catch (error) {
+      return error instanceof InvalidDiscoveryCursorError
+        ? discoveryError(context, REASON.INVALID_DISCOVERY_CURSOR, 400)
+        : discoveryError(context, REASON.DISCOVERY_UNAVAILABLE, 503);
     }
   });
 
   app.get("/health", async (context) => {
     let status: "ok" | "degraded" = "ok";
     let db = deps.checkDb ? "ok" : "not_configured";
+    let catalogListings = 0;
     if (deps.checkDb) {
       try {
         await deps.checkDb();
       } catch {
         status = "degraded";
         db = "error";
+      }
+    }
+    if (deps.catalog) {
+      try {
+        catalogListings = await deps.catalog.count();
+      } catch {
+        status = "degraded";
       }
     }
 
@@ -338,6 +581,7 @@ export function createApp(deps: AppDependencies) {
       service: "x402-stellar-facilitator",
       networks: engines.size === 0 ? [] : networks,
       db,
+      catalog: { listings: catalogListings },
     });
   });
 

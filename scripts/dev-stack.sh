@@ -9,6 +9,22 @@ ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null)" ||
   die "cannot find the repository root"
 COMPOSE="$ROOT/scripts/compose.sh"
 
+load_local_testnet_signers() {
+  local keys_file="$ROOT/e2e/.testnet-keys.env"
+  local channels fee
+  [ -f "$keys_file" ] || return 0
+  [ ! -L "$keys_file" ] || die "refusing symlinked testnet key file"
+  [ "$(stat -c '%a' "$keys_file")" = "600" ] ||
+    die "e2e/.testnet-keys.env permissions must be 0600"
+  grep -Eqv '^(CLIENT|SERVER|SPARE|FACILITATOR)_STELLAR_(PRIVATE_KEY|ADDRESS)=[A-Za-z0-9]+$|^CLIENT_(EVM|SVM)_PRIVATE_KEY=[A-Za-z0-9]+$|^STELLAR_TESTNET_(CHANNEL_SECRETS|CHANNEL_ADDRESSES)=[A-Za-z0-9,]+$|^STELLAR_TESTNET_FEE_(SECRET|ADDRESS)=[A-Za-z0-9]+$|^PLAY_(ISSUER_PRIVATE_KEY|ISSUER_ADDRESS|SAC_CONTRACT)=[A-Za-z0-9]+$|^$' "$keys_file" &&
+    die "refusing unexpected testnet key-file syntax"
+  channels="$(awk -F= '$1 == "STELLAR_TESTNET_CHANNEL_SECRETS" { print substr($0, index($0, "=") + 1) }' "$keys_file")"
+  fee="$(awk -F= '$1 == "STELLAR_TESTNET_FEE_SECRET" { print substr($0, index($0, "=") + 1) }' "$keys_file")"
+  [ -n "$channels" ] || die "testnet key file has no channel secrets"
+  export STELLAR_TESTNET_CHANNEL_SECRETS="${STELLAR_TESTNET_CHANNEL_SECRETS:-$channels}"
+  export STELLAR_TESTNET_FEE_SECRET="${STELLAR_TESTNET_FEE_SECRET:-$fee}"
+}
+
 wait_for_postgres() {
   say "waiting for PostgreSQL"
   for _ in $(seq 1 60); do
@@ -40,6 +56,10 @@ case "${1:-up}" in
   up)
     command -v npm >/dev/null 2>&1 || die "npm is required"
     command -v curl >/dev/null 2>&1 || die "curl is required"
+    # Load only facilitator signing authority from the ignored, strictly
+    # parsed f01 key file. Buyer, seller, and issuer secrets never enter the
+    # Compose environment.
+    load_local_testnet_signers
     say "building and starting local services"
     "$COMPOSE" up -d --build
     # Compose has already interpolated the signer environment. Do not pass

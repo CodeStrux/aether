@@ -16,6 +16,8 @@ const channelCount = 3;
 const allowedKeys = new Set([
   "CLIENT_STELLAR_PRIVATE_KEY",
   "CLIENT_STELLAR_ADDRESS",
+  "CLIENT_EVM_PRIVATE_KEY",
+  "CLIENT_SVM_PRIVATE_KEY",
   "SERVER_STELLAR_PRIVATE_KEY",
   "SERVER_STELLAR_ADDRESS",
   "SPARE_STELLAR_PRIVATE_KEY",
@@ -26,6 +28,9 @@ const allowedKeys = new Set([
   "STELLAR_TESTNET_CHANNEL_ADDRESSES",
   "STELLAR_TESTNET_FEE_SECRET",
   "STELLAR_TESTNET_FEE_ADDRESS",
+  "PLAY_ISSUER_PRIVATE_KEY",
+  "PLAY_ISSUER_ADDRESS",
+  "PLAY_SAC_CONTRACT",
 ]);
 
 const parseEnvFile = (content: string): Record<string, string> => {
@@ -101,6 +106,7 @@ const main = async (): Promise<void> => {
   }
 
   const entries = {
+    ...existing,
     CLIENT_STELLAR_PRIVATE_KEY: client.secret(),
     CLIENT_STELLAR_ADDRESS: client.publicKey(),
     SERVER_STELLAR_PRIVATE_KEY: server.secret(),

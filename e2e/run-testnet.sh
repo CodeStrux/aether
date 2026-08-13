@@ -26,7 +26,7 @@ printf 'started_at: %s\n' "$timestamp" > "$log_file"
 [ -f "$KEYS_FILE" ] || die "run setup-testnet-accounts.ts first"
 [ ! -L "$KEYS_FILE" ] || die "refusing symlinked key file"
 [ "$(stat -c '%a' "$KEYS_FILE")" = "600" ] || die "key file permissions must be 0600"
-grep -Eqv '^(CLIENT|SERVER|SPARE|FACILITATOR)_STELLAR_(PRIVATE_KEY|ADDRESS)=[A-Za-z0-9]+$|^STELLAR_TESTNET_(CHANNEL_SECRETS|CHANNEL_ADDRESSES)=[A-Za-z0-9,]+$|^STELLAR_TESTNET_FEE_(SECRET|ADDRESS)=[A-Za-z0-9]+$|^$' "$KEYS_FILE" && die "refusing unexpected key-file syntax"
+grep -Eqv '^(CLIENT|SERVER|SPARE|FACILITATOR)_STELLAR_(PRIVATE_KEY|ADDRESS)=[A-Za-z0-9]+$|^CLIENT_(EVM|SVM)_PRIVATE_KEY=[A-Za-z0-9]+$|^STELLAR_TESTNET_(CHANNEL_SECRETS|CHANNEL_ADDRESSES)=[A-Za-z0-9,]+$|^STELLAR_TESTNET_FEE_(SECRET|ADDRESS)=[A-Za-z0-9]+$|^PLAY_(ISSUER_PRIVATE_KEY|ISSUER_ADDRESS|SAC_CONTRACT)=[A-Za-z0-9]+$|^$' "$KEYS_FILE" && die "refusing unexpected key-file syntax"
 
 # The file is generated locally by setup-testnet-accounts.ts after strict parsing,
 # has no shell syntax beyond alphanumeric KEY=value lines, and is mode 0600.

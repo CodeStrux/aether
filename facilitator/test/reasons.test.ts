@@ -55,6 +55,21 @@ const candidates = [
   "settle_exact_stellar_fee_bump_signing_failed",
   "settle_exact_stellar_transaction_submission_failed",
   "settle_exact_stellar_transaction_failed",
+  "invalid_discovery_query",
+  "invalid_discovery_limit",
+  "invalid_discovery_offset",
+  "invalid_discovery_cursor",
+  "invalid_discovery_filter",
+  "discovery_unavailable",
+  "bazaar_extension_malformed",
+  "bazaar_schema_external_ref",
+  "bazaar_schema_invalid",
+  "bazaar_schema_missing_input",
+  "bazaar_schema_input_type_unpinned",
+  "bazaar_schema_too_complex",
+  "bazaar_info_schema_mismatch",
+  "bazaar_info_invalid",
+  "bazaar_resource_url_invalid",
 ] as const;
 
 describe("REASONS", () => {

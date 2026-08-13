@@ -65,8 +65,34 @@ const BINDING_REASONS = BINDING_FIELDS.map(
   (field) => `invalid_exact_stellar_binding_${field}` as const,
 );
 
+const BAZAAR_REASONS = [
+  "invalid_discovery_query",
+  "invalid_discovery_limit",
+  "invalid_discovery_offset",
+  "invalid_discovery_cursor",
+  "invalid_discovery_filter",
+  "discovery_unavailable",
+  "bazaar_extension_malformed",
+  "bazaar_schema_external_ref",
+  "bazaar_schema_unsafe_regex",
+  "bazaar_schema_unsafe_keyword",
+  "bazaar_schema_invalid",
+  "bazaar_schema_missing_input",
+  "bazaar_schema_input_type_unpinned",
+  "bazaar_schema_too_complex",
+  "bazaar_info_schema_mismatch",
+  "bazaar_info_invalid",
+  "bazaar_info_too_complex",
+  "bazaar_resource_url_invalid",
+] as const;
+
 /** The sole source of wire-safe rejection reason strings. */
-export const REASONS = Object.freeze([...V2_REASONS, ...STELLAR_REASONS, ...BINDING_REASONS]);
+export const REASONS = Object.freeze([
+  ...V2_REASONS,
+  ...STELLAR_REASONS,
+  ...BINDING_REASONS,
+  ...BAZAAR_REASONS,
+]);
 export type RejectionReason = (typeof REASONS)[number];
 
 /** Named accessors keep rejection strings out of every other service module. */
@@ -88,6 +114,24 @@ export const REASON = Object.freeze({
   INVALID_EXACT_STELLAR_PAYLOAD_SIMULATION_FAILED: "invalid_exact_stellar_payload_simulation_failed",
   SETTLE_EXACT_STELLAR_TRANSACTION_SUBMISSION_FAILED: "settle_exact_stellar_transaction_submission_failed",
   SETTLE_EXACT_STELLAR_TRANSACTION_FAILED: "settle_exact_stellar_transaction_failed",
+  INVALID_DISCOVERY_QUERY: "invalid_discovery_query",
+  INVALID_DISCOVERY_LIMIT: "invalid_discovery_limit",
+  INVALID_DISCOVERY_OFFSET: "invalid_discovery_offset",
+  INVALID_DISCOVERY_CURSOR: "invalid_discovery_cursor",
+  INVALID_DISCOVERY_FILTER: "invalid_discovery_filter",
+  DISCOVERY_UNAVAILABLE: "discovery_unavailable",
+  BAZAAR_EXTENSION_MALFORMED: "bazaar_extension_malformed",
+  BAZAAR_SCHEMA_EXTERNAL_REF: "bazaar_schema_external_ref",
+  BAZAAR_SCHEMA_UNSAFE_REGEX: "bazaar_schema_unsafe_regex",
+  BAZAAR_SCHEMA_UNSAFE_KEYWORD: "bazaar_schema_unsafe_keyword",
+  BAZAAR_SCHEMA_INVALID: "bazaar_schema_invalid",
+  BAZAAR_SCHEMA_MISSING_INPUT: "bazaar_schema_missing_input",
+  BAZAAR_SCHEMA_INPUT_TYPE_UNPINNED: "bazaar_schema_input_type_unpinned",
+  BAZAAR_SCHEMA_TOO_COMPLEX: "bazaar_schema_too_complex",
+  BAZAAR_INFO_SCHEMA_MISMATCH: "bazaar_info_schema_mismatch",
+  BAZAAR_INFO_INVALID: "bazaar_info_invalid",
+  BAZAAR_INFO_TOO_COMPLEX: "bazaar_info_too_complex",
+  BAZAAR_RESOURCE_URL_INVALID: "bazaar_resource_url_invalid",
 } as const satisfies Record<string, RejectionReason>);
 
 const knownReasons = new Set<string>(REASONS);

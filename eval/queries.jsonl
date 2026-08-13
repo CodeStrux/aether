@@ -1,0 +1,60 @@
+{"query":"weather forecast","class":"exact-name","judgments":{"stellar:testnet|https://weatherwise.example/forecast||GWEATHERWISE0000000000000000000000000000000000000000000":3}}
+{"query":"currency converter","class":"exact-name","judgments":{"stellar:testnet|https://convert.example/currency||GFX000000000000000000000000000000000000000000000000000001":3}}
+{"query":"geocode pro","class":"exact-name","judgments":{"stellar:testnet|https://geocoder-pro.example/lookup||GGEO00000000000000000000000000000000000000000000000000002":3}}
+{"query":"search beacon","class":"exact-name","judgments":{"stellar:testnet|https://search-beacon.example/web||GSEARCH00000000000000000000000000000000000000000000000001":3}}
+{"query":"llm answerer","class":"exact-name","judgments":{"stellar:testnet|https://answer.example/llm||GLLM000000000000000000000000000000000000000000000000000001":3}}
+{"query":"transit pulse","class":"exact-name","judgments":{"stellar:testnet|https://transit.example/arrivals||GTRANSIT0000000000000000000000000000000000000000000000001":3}}
+{"query":"crypto stream","class":"exact-name","judgments":{"stellar:testnet|https://crypto.example/ticker||GCRYPTO00000000000000000000000000000000000000000000000001":3}}
+{"query":"air quality lens","class":"exact-name","judgments":{"stellar:testnet|https://air.example/quality||GAIR000000000000000000000000000000000000000000000000000001":3}}
+{"query":"news signal","class":"exact-name","judgments":{"stellar:testnet|https://news.example/headlines||GNEWS00000000000000000000000000000000000000000000000000001":3}}
+{"query":"timezone oracle","class":"exact-name","judgments":{"stellar:testnet|https://time.example/zone||GTIME00000000000000000000000000000000000000000000000000001":3}}
+{"query":"plan an outdoor picnic","class":"capability","judgments":{"stellar:testnet|https://weatherwise.example/forecast||GWEATHERWISE0000000000000000000000000000000000000000000":3}}
+{"query":"price a USD payment in colones","class":"capability","judgments":{"stellar:testnet|https://convert.example/currency||GFX000000000000000000000000000000000000000000000000000001":3}}
+{"query":"put customer addresses on a map","class":"capability","judgments":{"stellar:testnet|https://geocoder-pro.example/lookup||GGEO00000000000000000000000000000000000000000000000000002":3}}
+{"query":"find a source about Stellar","class":"capability","judgments":{"stellar:testnet|https://search-beacon.example/web||GSEARCH00000000000000000000000000000000000000000000000001":3}}
+{"query":"answer a research question with context","class":"capability","judgments":{"stellar:testnet|https://answer.example/llm||GLLM000000000000000000000000000000000000000000000000000001":3}}
+{"query":"tell a rider the next bus","class":"capability","judgments":{"stellar:testnet|https://transit.example/arrivals||GTRANSIT0000000000000000000000000000000000000000000000001":3}}
+{"query":"show bitcoin price in EUR","class":"capability","judgments":{"stellar:testnet|https://crypto.example/ticker||GCRYPTO00000000000000000000000000000000000000000000000001":3}}
+{"query":"warn a runner about pollution","class":"capability","judgments":{"stellar:testnet|https://air.example/quality||GAIR000000000000000000000000000000000000000000000000000001":3}}
+{"query":"give top technology headlines","class":"capability","judgments":{"stellar:testnet|https://news.example/headlines||GNEWS00000000000000000000000000000000000000000000000000001":3}}
+{"query":"find a timezone for a city","class":"capability","judgments":{"stellar:testnet|https://time.example/zone||GTIME00000000000000000000000000000000000000000000000000001":3}}
+{"query":"I need to plan an outdoor picnic","class":"task-phrasing","judgments":{"stellar:testnet|https://weatherwise.example/forecast||GWEATHERWISE0000000000000000000000000000000000000000000":3}}
+{"query":"I need to price a USD payment in colones","class":"task-phrasing","judgments":{"stellar:testnet|https://convert.example/currency||GFX000000000000000000000000000000000000000000000000000001":3}}
+{"query":"I need to put customer addresses on a map","class":"task-phrasing","judgments":{"stellar:testnet|https://geocoder-pro.example/lookup||GGEO00000000000000000000000000000000000000000000000000002":3}}
+{"query":"I need to find a source about Stellar","class":"task-phrasing","judgments":{"stellar:testnet|https://search-beacon.example/web||GSEARCH00000000000000000000000000000000000000000000000001":3}}
+{"query":"I need to answer a research question with context","class":"task-phrasing","judgments":{"stellar:testnet|https://answer.example/llm||GLLM000000000000000000000000000000000000000000000000000001":3}}
+{"query":"I need to tell a rider the next bus","class":"task-phrasing","judgments":{"stellar:testnet|https://transit.example/arrivals||GTRANSIT0000000000000000000000000000000000000000000000001":3}}
+{"query":"I need to show bitcoin price in EUR","class":"task-phrasing","judgments":{"stellar:testnet|https://crypto.example/ticker||GCRYPTO00000000000000000000000000000000000000000000000001":3}}
+{"query":"I need to warn a runner about pollution","class":"task-phrasing","judgments":{"stellar:testnet|https://air.example/quality||GAIR000000000000000000000000000000000000000000000000000001":3}}
+{"query":"I need to give top technology headlines","class":"task-phrasing","judgments":{"stellar:testnet|https://news.example/headlines||GNEWS00000000000000000000000000000000000000000000000000001":3}}
+{"query":"I need to find a timezone for a city","class":"task-phrasing","judgments":{"stellar:testnet|https://time.example/zone||GTIME00000000000000000000000000000000000000000000000000001":3}}
+{"query":"weather city units date","class":"parameter-centric","judgments":{"stellar:testnet|https://weatherwise.example/forecast||GWEATHERWISE0000000000000000000000000000000000000000000":3}}
+{"query":"currency from to amount","class":"parameter-centric","judgments":{"stellar:testnet|https://convert.example/currency||GFX000000000000000000000000000000000000000000000000000001":3}}
+{"query":"geocode address latitude longitude","class":"parameter-centric","judgments":{"stellar:testnet|https://geocoder-pro.example/lookup||GGEO00000000000000000000000000000000000000000000000000002":3}}
+{"query":"search query language","class":"parameter-centric","judgments":{"stellar:testnet|https://search-beacon.example/web||GSEARCH00000000000000000000000000000000000000000000000001":3}}
+{"query":"llm prompt context","class":"parameter-centric","judgments":{"stellar:testnet|https://answer.example/llm||GLLM000000000000000000000000000000000000000000000000000001":3}}
+{"query":"transit stop route","class":"parameter-centric","judgments":{"stellar:testnet|https://transit.example/arrivals||GTRANSIT0000000000000000000000000000000000000000000000001":3}}
+{"query":"ticker symbol currency","class":"parameter-centric","judgments":{"stellar:testnet|https://crypto.example/ticker||GCRYPTO00000000000000000000000000000000000000000000000001":3}}
+{"query":"air quality city latitude longitude","class":"parameter-centric","judgments":{"stellar:testnet|https://air.example/quality||GAIR000000000000000000000000000000000000000000000000000001":3}}
+{"query":"headlines topic language","class":"parameter-centric","judgments":{"stellar:testnet|https://news.example/headlines||GNEWS00000000000000000000000000000000000000000000000000001":3}}
+{"query":"timezone city latitude longitude","class":"parameter-centric","judgments":{"stellar:testnet|https://time.example/zone||GTIME00000000000000000000000000000000000000000000000000001":3}}
+{"query":"wetherwise forcast","class":"misspelling","judgments":{"stellar:testnet|https://weatherwise.example/forecast||GWEATHERWISE0000000000000000000000000000000000000000000":3,"stellar:testnet|https://weather-wize.example/current||GWEATHERWIZE00000000000000000000000000000000000000000000":1}}
+{"query":"curency convertr","class":"misspelling","judgments":{"stellar:testnet|https://convert.example/currency||GFX000000000000000000000000000000000000000000000000000001":3}}
+{"query":"geocde adress","class":"misspelling","judgments":{"stellar:testnet|https://geocoder-pro.example/lookup||GGEO00000000000000000000000000000000000000000000000000002":3}}
+{"query":"serch becon","class":"misspelling","judgments":{"stellar:testnet|https://search-beacon.example/web||GSEARCH00000000000000000000000000000000000000000000000001":3}}
+{"query":"answrer llm","class":"misspelling","judgments":{"stellar:testnet|https://answer.example/llm||GLLM000000000000000000000000000000000000000000000000000001":3}}
+{"query":"transit pluse","class":"misspelling","judgments":{"stellar:testnet|https://transit.example/arrivals||GTRANSIT0000000000000000000000000000000000000000000000001":3}}
+{"query":"cryptto streem","class":"misspelling","judgments":{"stellar:testnet|https://crypto.example/ticker||GCRYPTO00000000000000000000000000000000000000000000000001":3}}
+{"query":"air qualty","class":"misspelling","judgments":{"stellar:testnet|https://air.example/quality||GAIR000000000000000000000000000000000000000000000000000001":3}}
+{"query":"newz signal","class":"misspelling","judgments":{"stellar:testnet|https://news.example/headlines||GNEWS00000000000000000000000000000000000000000000000000001":3}}
+{"query":"timezon orcle","class":"misspelling","judgments":{"stellar:testnet|https://time.example/zone||GTIME00000000000000000000000000000000000000000000000000001":3}}
+{"query":"agent weather MCP tool","class":"mcp-tool","judgments":{"stellar:testnet|https://mcp01.example/tools|mcp_weather_1|GMCP0000000000000000000000000000000000000000000000000001":3}}
+{"query":"agent fx MCP tool","class":"mcp-tool","judgments":{"stellar:testnet|https://mcp02.example/tools|mcp_fx_2|GMCP0000000000000000000000000000000000000000000000000002":3}}
+{"query":"agent geocode MCP tool","class":"mcp-tool","judgments":{"stellar:testnet|https://mcp03.example/tools|mcp_geocode_3|GMCP0000000000000000000000000000000000000000000000000003":3}}
+{"query":"agent search MCP tool","class":"mcp-tool","judgments":{"stellar:testnet|https://mcp04.example/tools|mcp_search_4|GMCP0000000000000000000000000000000000000000000000000004":3}}
+{"query":"agent llm MCP tool","class":"mcp-tool","judgments":{"stellar:testnet|https://mcp05.example/tools|mcp_llm_5|GMCP0000000000000000000000000000000000000000000000000005":3}}
+{"query":"agent data MCP tool","class":"mcp-tool","judgments":{"stellar:testnet|https://mcp06.example/tools|mcp_data_6|GMCP0000000000000000000000000000000000000000000000000006":3}}
+{"query":"agent weather MCP tool","class":"mcp-tool","judgments":{"stellar:testnet|https://mcp07.example/tools|mcp_weather_7|GMCP0000000000000000000000000000000000000000000000000007":3}}
+{"query":"agent fx MCP tool","class":"mcp-tool","judgments":{"stellar:testnet|https://mcp08.example/tools|mcp_fx_8|GMCP0000000000000000000000000000000000000000000000000008":3}}
+{"query":"agent geocode MCP tool","class":"mcp-tool","judgments":{"stellar:testnet|https://mcp09.example/tools|mcp_geocode_9|GMCP0000000000000000000000000000000000000000000000000009":3}}
+{"query":"agent search MCP tool","class":"mcp-tool","judgments":{"stellar:testnet|https://mcp10.example/tools|mcp_search_10|GMCP0000000000000000000000000000000000000000000000000010":3}}
