@@ -1,0 +1,114 @@
+const V2_REASONS = [
+  "insufficient_funds",
+  "invalid_exact_evm_payload_authorization_valid_after",
+  "invalid_exact_evm_payload_authorization_valid_before",
+  "invalid_exact_evm_payload_authorization_value_mismatch",
+  "invalid_exact_evm_payload_signature",
+  "invalid_exact_evm_payload_recipient_mismatch",
+  "invalid_network",
+  "invalid_payload",
+  "invalid_payment_requirements",
+  "invalid_scheme",
+  "unsupported_scheme",
+  "invalid_x402_version",
+  "invalid_transaction_state",
+  "unexpected_verify_error",
+  "unexpected_settle_error",
+] as const;
+
+const STELLAR_REASONS = [
+  "network_mismatch",
+  "verification_failed",
+  "authentication_not_configured",
+  "invalid_exact_stellar_expired_auth",
+  "invalid_exact_stellar_payload_event_missing_contract_id",
+  "invalid_exact_stellar_payload_event_not_transfer",
+  "invalid_exact_stellar_payload_event_wrong_amount",
+  "invalid_exact_stellar_payload_event_wrong_asset",
+  "invalid_exact_stellar_payload_event_wrong_from",
+  "invalid_exact_stellar_payload_event_wrong_to",
+  "invalid_exact_stellar_payload_facilitator_in_auth",
+  "invalid_exact_stellar_payload_facilitator_is_payer",
+  "invalid_exact_stellar_payload_fee_exceeds_maximum",
+  "invalid_exact_stellar_payload_has_subinvocations",
+  "invalid_exact_stellar_payload_malformed",
+  "invalid_exact_stellar_payload_missing_payer_signature",
+  "invalid_exact_stellar_payload_multiple_transfers",
+  "invalid_exact_stellar_payload_no_auth_entries",
+  "invalid_exact_stellar_payload_no_transfer_events",
+  "invalid_exact_stellar_payload_simulation_failed",
+  "invalid_exact_stellar_payload_unexpected_pending_signatures",
+  "invalid_exact_stellar_payload_unsafe_tx_or_op_source",
+  "invalid_exact_stellar_payload_unsupported_credential_type",
+  "invalid_exact_stellar_payload_wrong_amount",
+  "invalid_exact_stellar_payload_wrong_asset",
+  "invalid_exact_stellar_payload_wrong_function_name",
+  "invalid_exact_stellar_payload_wrong_operation",
+  "invalid_exact_stellar_payload_wrong_recipient",
+  "invalid_exact_stellar_signature_expiration_too_far",
+  "settle_exact_stellar_signer_selection_failed",
+  "settle_exact_stellar_transaction_signing_failed",
+  "settle_exact_stellar_fee_bump_signing_failed",
+  "settle_exact_stellar_transaction_submission_failed",
+  "settle_exact_stellar_transaction_failed",
+] as const;
+
+const BINDING_FIELDS = [
+  "network", "asset", "method", "arguments", "from", "to", "payee", "amount", "resource",
+  "resource_url", "authorization", "unknown", "sponsored_source",
+  "operation_count", "envelope_signatures", "timeout", "operation_type", "operation_source",
+  "authorization_entry_count", "authorization_signer", "authorization_expiration", "current_ledger",
+  "authorization_method", "authorization_sub_invocations", "authorization_signature", "invocation",
+] as const;
+
+const BINDING_REASONS = BINDING_FIELDS.map(
+  (field) => `invalid_exact_stellar_binding_${field}` as const,
+);
+
+/** The sole source of wire-safe rejection reason strings. */
+export const REASONS = Object.freeze([...V2_REASONS, ...STELLAR_REASONS, ...BINDING_REASONS]);
+export type RejectionReason = (typeof REASONS)[number];
+
+/** Named accessors keep rejection strings out of every other service module. */
+export const REASON = Object.freeze({
+  INSUFFICIENT_FUNDS: "insufficient_funds",
+  INVALID_NETWORK: "invalid_network",
+  NETWORK_MISMATCH: "network_mismatch",
+  INVALID_PAYLOAD: "invalid_payload",
+  INVALID_PAYMENT_REQUIREMENTS: "invalid_payment_requirements",
+  INVALID_SCHEME: "invalid_scheme",
+  INVALID_X402_VERSION: "invalid_x402_version",
+  INVALID_TRANSACTION_STATE: "invalid_transaction_state",
+  UNEXPECTED_VERIFY_ERROR: "unexpected_verify_error",
+  UNEXPECTED_SETTLE_ERROR: "unexpected_settle_error",
+  VERIFICATION_FAILED: "verification_failed",
+  AUTHENTICATION_NOT_CONFIGURED: "authentication_not_configured",
+  INVALID_EXACT_STELLAR_EXPIRED_AUTH: "invalid_exact_stellar_expired_auth",
+  INVALID_EXACT_STELLAR_PAYLOAD_MALFORMED: "invalid_exact_stellar_payload_malformed",
+  INVALID_EXACT_STELLAR_PAYLOAD_SIMULATION_FAILED: "invalid_exact_stellar_payload_simulation_failed",
+  SETTLE_EXACT_STELLAR_TRANSACTION_SUBMISSION_FAILED: "settle_exact_stellar_transaction_submission_failed",
+  SETTLE_EXACT_STELLAR_TRANSACTION_FAILED: "settle_exact_stellar_transaction_failed",
+} as const satisfies Record<string, RejectionReason>);
+
+const knownReasons = new Set<string>(REASONS);
+
+export function bindingReason(field: string): RejectionReason {
+  const normalized = field
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  const candidate = `invalid_exact_stellar_binding_${normalized || "unknown"}`;
+  const fallback = "invalid_exact_stellar_binding_unknown";
+  return knownReasons.has(candidate) ? (candidate as RejectionReason) : fallback;
+}
+
+export function isRejectionReason(value: unknown): value is RejectionReason {
+  return typeof value === "string" && knownReasons.has(value);
+}
+
+/** Convert untrusted upstream strings to a non-null, wire-safe reason. */
+export function reason(value: unknown, phase: "verification" | "settlement" = "settlement"): RejectionReason {
+  if (isRejectionReason(value)) return value;
+  return phase === "verification" ? REASON.VERIFICATION_FAILED : REASON.UNEXPECTED_SETTLE_ERROR;
+}

@@ -42,6 +42,10 @@ case "${1:-up}" in
     command -v curl >/dev/null 2>&1 || die "curl is required"
     say "building and starting local services"
     "$COMPOSE" up -d --build
+    # Compose has already interpolated the signer environment. Do not pass
+    # private keys to unrelated host-side npm/build/migration processes.
+    unset STELLAR_TESTNET_CHANNEL_SECRETS STELLAR_TESTNET_FEE_SECRET
+    unset STELLAR_PUBNET_CHANNEL_SECRETS STELLAR_PUBNET_FEE_SECRET
     wait_for_postgres
     say "installing facilitator dependencies"
     (cd "$ROOT/facilitator" && npm ci --ignore-scripts)

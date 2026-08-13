@@ -3,7 +3,7 @@ services:
     image: docker.io/library/postgres:17-alpine
     container_name: x402f-postgres
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     environment:
       POSTGRES_DB: x402f
       POSTGRES_USER: x402f
@@ -17,11 +17,25 @@ services:
   facilitator:
     build: ./facilitator
     ports:
-      - "8402:8402"
+      - "127.0.0.1:${PORT:-8402}:${PORT:-8402}"
     environment:
       DATABASE_URL: postgres://x402f:x402f-local@postgres:5432/x402f
-      FACILITATOR_NETWORKS: testnet
-      PORT: "8402"
+      FACILITATOR_NETWORKS: ${FACILITATOR_NETWORKS:-testnet}
+      PORT: ${PORT:-8402}
+      STELLAR_TESTNET_RPC_URL: ${STELLAR_TESTNET_RPC_URL:-https://soroban-testnet.stellar.org}
+      STELLAR_TESTNET_HORIZON_URL: ${STELLAR_TESTNET_HORIZON_URL:-https://horizon-testnet.stellar.org}
+      STELLAR_TESTNET_CHANNEL_SECRETS: ${STELLAR_TESTNET_CHANNEL_SECRETS:-}
+      STELLAR_TESTNET_FEE_SECRET: ${STELLAR_TESTNET_FEE_SECRET:-}
+      TESTNET_REQUIRE_API_KEY: ${TESTNET_REQUIRE_API_KEY:-false}
+      STELLAR_PUBNET_RPC_URL: ${STELLAR_PUBNET_RPC_URL:-}
+      STELLAR_PUBNET_HORIZON_URL: ${STELLAR_PUBNET_HORIZON_URL:-https://horizon.stellar.org}
+      STELLAR_PUBNET_CHANNEL_SECRETS: ${STELLAR_PUBNET_CHANNEL_SECRETS:-}
+      STELLAR_PUBNET_FEE_SECRET: ${STELLAR_PUBNET_FEE_SECRET:-}
+      PUBNET_REQUIRE_API_KEY: ${PUBNET_REQUIRE_API_KEY:-true}
+      KIT_BINDING_MODE: ${KIT_BINDING_MODE:-observe}
+      SETTLE_LOCK_TIMEOUT_MS: ${SETTLE_LOCK_TIMEOUT_MS:-65000}
+      IDEMPOTENCY_SWEEP_MS: ${IDEMPOTENCY_SWEEP_MS:-5000}
+      STALE_SUBMITTING_MS: ${STALE_SUBMITTING_MS:-300000}
     depends_on:
       postgres:
         condition: service_healthy

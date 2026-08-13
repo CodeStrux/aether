@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+
+import { ConfigError, parseConfig, redactSecrets } from "../src/config.js";
+
+const secret = `S${"A".repeat(55)}`;
+
+describe("parseConfig", () => {
+  it("uses safe testnet defaults while keeping each network configuration isolated", () => {
+    const config = parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+    });
+
+    expect(config.networks).toEqual({
+      testnet: {
+        network: "stellar:testnet",
+        rpcUrl: "https://soroban-testnet.stellar.org",
+        horizonUrl: "https://horizon-testnet.stellar.org",
+        channelSecrets: [secret],
+        feeSecret: undefined,
+        requireApiKey: false,
+      },
+    });
+    expect(config.networks.testnet).not.toBe(config.networks);
+    expect(config.kitBindingMode).toBe("observe");
+    expect(config.port).toBe(8402);
+    expect(config.settleLockTimeoutMs).toBe(65_000);
+    expect(config.idempotencySweepMs).toBe(5_000);
+  });
+
+  it("disables the idempotency sweeper by default only in tests", () => {
+    const config = parseConfig({
+      NODE_ENV: "test",
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+    });
+
+    expect(config.idempotencySweepMs).toBe(0);
+  });
+
+  it("treats Compose's empty optional fee secret as absent", () => {
+    const config = parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      STELLAR_TESTNET_FEE_SECRET: "",
+    });
+    expect(config.networks.testnet?.feeSecret).toBeUndefined();
+  });
+
+  it.each([
+    ["STELLAR_TESTNET_RPC_URL", "https://user:secret@rpc.example"],
+    ["STELLAR_TESTNET_RPC_URL", "https://rpc.example?apiKey=secret"],
+    ["STELLAR_TESTNET_HORIZON_URL", "ftp://horizon.example"],
+  ])("rejects secret-bearing or non-HTTP endpoint %s", (variable, value) => {
+    expect(() => parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      [variable]: value,
+    })).toThrow(new ConfigError(variable));
+  });
+
+  it("rejects plaintext remote RPC and Horizon endpoints but allows loopback HTTP", () => {
+    expect(() => parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      STELLAR_TESTNET_RPC_URL: "http://rpc.example",
+    })).toThrow(new ConfigError("STELLAR_TESTNET_RPC_URL"));
+
+    const config = parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      STELLAR_TESTNET_RPC_URL: "http://127.0.0.1:8000",
+      STELLAR_TESTNET_HORIZON_URL: "http://localhost:8001",
+    });
+    expect(config.networks.testnet?.rpcUrl).toBe("http://127.0.0.1:8000");
+    expect(config.networks.testnet?.horizonUrl).toBe("http://localhost:8001");
+  });
+
+  it("fails with the variable name, but never the raw secret, when pubnet RPC is absent", () => {
+    expect(() =>
+      parseConfig({
+        DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+        FACILITATOR_NETWORKS: "pubnet",
+        STELLAR_PUBNET_CHANNEL_SECRETS: secret,
+      }),
+    ).toThrow(ConfigError);
+
+    try {
+      parseConfig({
+        DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+        FACILITATOR_NETWORKS: "pubnet",
+        STELLAR_PUBNET_CHANNEL_SECRETS: secret,
+      });
+    } catch (error) {
+      expect(String(error)).toContain("STELLAR_PUBNET_RPC_URL");
+      expect(String(error)).not.toContain(secret);
+      expect(String(error)).not.toContain("password");
+    }
+  });
+});
+
+describe("redactSecrets", () => {
+  it("removes Stellar secrets and database passwords from diagnostics", () => {
+    const diagnostic = redactSecrets(
+      `failed ${secret} postgres://facilitator:password@localhost/facilitator`,
+    );
+
+    expect(diagnostic).not.toContain(secret);
+    expect(diagnostic).not.toContain("password");
+    expect(diagnostic).toContain("[REDACTED]");
+  });
+});

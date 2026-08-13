@@ -1,6 +1,11 @@
 node_modules/
 dist/
 .env
+.env.*
 *.tsbuildinfo
 coverage/
 eval/results/
+e2e/.env.*
+e2e/.testnet-keys.env
+e2e/results/*
+!e2e/results/.gitkeep

@@ -1,26 +1,90 @@
 import { serve } from "@hono/node-server";
+import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
-import { z } from "zod";
 
 import { createApp } from "./app.js";
+import { parseConfig, redactSecrets } from "./config.js";
+import { runMigrations } from "./db/migrate.js";
+import { createStellarNetworkEngine } from "./engine.js";
+import { createSettlementStore } from "./idempotency.js";
 
-const port = z.coerce
-  .number()
-  .int()
-  .min(1)
-  .max(65_535)
-  .default(8402)
-  .parse(process.env.PORT);
-const databaseUrl = process.env.DATABASE_URL;
-const pool = databaseUrl ? new Pool({ connectionString: databaseUrl }) : undefined;
-const app = createApp({
-  checkDb: pool
-    ? async () => {
-        await pool.query("select 1");
-      }
-    : undefined,
-});
+async function main(): Promise<void> {
+  const config = parseConfig();
+  const pool = new Pool({ connectionString: config.databaseUrl });
+  await runMigrations(pool, fileURLToPath(new URL("../migrations", import.meta.url)));
 
-serve({ fetch: app.fetch, port }, () => {
-  console.log(`x402-stellar-facilitator listening on :${port}`);
+  const engines = Object.values(config.networks).map((network) =>
+    createStellarNetworkEngine({
+      network: network.network,
+      rpcUrl: network.rpcUrl,
+      horizonUrl: network.horizonUrl,
+      channelSecrets: network.channelSecrets,
+      feeSecret: network.feeSecret,
+      requireApiKey: network.requireApiKey,
+      kitBindingMode: config.kitBindingMode,
+    }),
+  );
+  const engineByNetwork = new Map(engines.map((engine) => [engine.network, engine]));
+  const settlementStore = createSettlementStore(pool, {
+    lockTimeoutMs: config.settleLockTimeoutMs,
+  });
+  for (const pending of await settlementStore.pendingSubmissions()) {
+    const engine = engineByNetwork.get(pending.network as "stellar:testnet" | "stellar:pubnet");
+    if (!engine || !engine.recoverSubmission(
+      pending.evidence,
+      async (status) => {
+        await settlementStore.reconcileSubmitted(
+          pending.authKey,
+          pending.network,
+          pending.evidence,
+          status,
+        );
+      },
+    )) {
+      throw new Error(`Cannot quarantine pending settlement channel for ${pending.network}`);
+    }
+  }
+  const app = createApp({
+    engines,
+    settlementStore,
+    checkDb: async () => {
+      await pool.query("select 1");
+    },
+  });
+
+  let sweepTimer: ReturnType<typeof setInterval> | undefined;
+  if (config.idempotencySweepMs > 0) {
+    sweepTimer = setInterval(() => {
+      void settlementStore.sweepStale({
+        staleAfterMs: config.staleSubmittingMs,
+        getTransaction: async (network, evidence) =>
+          engineByNetwork.get(network as "stellar:testnet" | "stellar:pubnet")?.rpc
+            ?.transactionStatus(evidence) ?? "indeterminate",
+      }).catch(() => {
+        console.error(JSON.stringify({ event: "idempotency_sweep_failed" }));
+      });
+    }, config.idempotencySweepMs);
+    sweepTimer.unref();
+  }
+
+  const server = serve({ fetch: app.fetch, port: config.port }, () => {
+    console.log(`x402-stellar-facilitator listening on :${config.port}`);
+  });
+  let stopping = false;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    if (sweepTimer) clearInterval(sweepTimer);
+    server.close(() => {
+      void pool.end().finally(() => process.exit(0));
+    });
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+}
+
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(redactSecrets(message));
+  process.exitCode = 1;
 });

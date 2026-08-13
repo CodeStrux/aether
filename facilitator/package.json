@@ -14,8 +14,11 @@
   },
   "dependencies": {
     "@hono/node-server": "2.1.0",
+    "@x402/core": "2.22.0",
+    "@x402/stellar": "2.22.0",
     "hono": "4.13.1",
     "pg": "8.22.0",
+    "x402-stellar-kit": "0.2.0",
     "zod": "4.4.3"
   },
   "devDependencies": {
