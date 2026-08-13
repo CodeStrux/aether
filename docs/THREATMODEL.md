@@ -194,10 +194,18 @@ validated input-schema subtree. Delisted rows are excluded from both list and
 search; moderation actions and listing lifecycle events are append-only audit
 records.
 
-Lexical search stays inside PostgreSQL. Candidate retrieval requires weighted
-full-text matching or service/tool-name trigram similarity above 0.3, then uses
-the committed lexical, trigram, recency, and popularity coefficients. Recency
-decay and logarithmic popularity reduce—but cannot eliminate—ranking games.
+Lexical search stays inside PostgreSQL. The direct pass requires weighted
+full-text matching or service/tool-name trigram similarity above 0.3. Only when
+that pass is empty, a second predicate considers a bounded OR query made from
+Unicode content words and a separately penalized committed vocabulary
+expansion. Both strings remain PostgreSQL parameters; query text never becomes
+SQL syntax. Content words are length/count bounded, expansion rules map broad
+domain aliases rather than whole evaluation phrases, and OR-only/expanded
+matches score below direct matches. A seller can still stuff legitimate alias
+vocabulary into its bounded public fields, so the table is a recall aid—not a
+trust or relevance oracle. Committed lexical, trigram, recency, and popularity
+coefficients remain visible, and recency decay plus logarithmic popularity
+reduce—but cannot eliminate—ranking games.
 The frozen evaluation corpus includes near names, tag stuffing, stale rows,
 MCP tools, and same-URL/different-payee cases. Operators should rate-limit
 discovery and payment endpoints, monitor rejection/search logs, investigate
@@ -207,6 +215,57 @@ personal or confidential data; restrict database access and establish a short
 retention/deletion policy appropriate to the deployment. A search-log write
 failure returns the ranked page with `partialResults:true` rather than turning
 discovery into a misleading outage.
+
+Optional OpenRouter reranking is off by default and changes the privacy and
+availability boundary when enabled. The client sends only a bounded document
+made from public service/tool names, descriptions, tags, parameter text, and
+type; it deliberately excludes payees, accepts/payment fields, transaction
+anchors, resource URLs, and secrets. Search queries are also sent to the fixed
+HTTPS OpenRouter embeddings endpoint, so operators must disclose that egress
+and apply an appropriate query-retention policy. The provider cannot choose a
+URL. Request input/batch sizes, streamed response bytes, vector count/dimension,
+finite-number values, index uniqueness, and consistent dimensions are bounded
+before a vector is stored or scored. Oversized provider bodies are cancelled as
+soon as they cross the byte cap rather than buffered to completion. Cosine
+scoring scales finite vectors before multiplication so extreme provider values
+cannot overflow into an unordered `NaN` result. A model/content hash versions each lazy
+document embedding, and a resource-version predicate prevents an old provider
+response from overwriting a newer listing. Only the lexical top 50 is reranked.
+Provider errors, invalid vectors, or the configured deadline restore lexical
+order and set `partialResults:true`; they never fail open to a fabricated
+ranking. Provider availability is therefore a quality degradation, not a
+catalog outage. Reranking still adds a paid upstream call to public search;
+edge rate-limits and provider spend alerts are required when it is enabled.
+
+## Seller build-time validation
+
+`x402-stellar-seller-kit` copies the facilitator's accepted linear-schema,
+node/depth/enum, route-template, resource-URL, and soft-drop metadata rules so a
+seller fails during build/startup instead of discovering a rejected listing
+after payment. It has no runtime import of the facilitator; a dev-only
+round-trip test detects drift. Errors use fixed codes/messages and do not echo
+examples or metadata. This is developer feedback, not an authorization
+boundary: the payment payload is still attacker-controlled in transit, the
+facilitator always validates independently, and a package version cannot prove
+hostname ownership or seller truthfulness.
+
+## Static catalog UI
+
+The facilitator exposes a fixed filename allowlist rather than mapping request
+paths onto the UI directory, so traversal cannot reach `STYLE.md` or arbitrary
+repository files. Responses carry `nosniff`, no-referrer, and a CSP that allows
+same-origin assets/connects plus only the exact hash of the inline no-FOUC
+bootstrap; framing, objects, and base-URL changes are denied. Production images
+copy only the committed static directory.
+
+Every listing, health value, metric, and error is rendered with `textContent`
+and element properties; the UI never uses `innerHTML`, follows listing-provided
+instructions, or fetches seller icons. A settlement explorer anchor is created
+only for a 64-hex transaction on `stellar:testnet`, with a fixed Stellar Expert
+origin and `noopener noreferrer`. Metadata remains untrusted even when safely
+rendered. The status history is a committed aggregate file; no query text or
+secret enters it. `file://` mode avoids API calls and presents an explicit
+offline state rather than treating missing health as success.
 
 ## MCP payer trust boundary
 

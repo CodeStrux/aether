@@ -6,13 +6,17 @@ This Hono seller exposes one paid, testnet-only resource:
 GET /convert?from=&to=
 ```
 
-It validates three-letter currency codes, returns a deterministic FX quote, and declares Bazaar metadata through
-`declareDiscovery`, so the `info` example and its JSON Schema are generated
-from the same documented query parameters.
+It validates three-letter currency codes, returns a deterministic FX quote, and
+uses `x402-stellar-seller-kit` to derive Bazaar `info` and JSON Schema from the
+same per-parameter descriptions. `withDiscovery` validates the complete
+resource declaration before the server starts returning it.
 
-Install only the facilitator dependencies, then run the local PLAY proof flow:
+Install the seller package and example dependencies, then run the local PLAY
+proof flow:
 
 ```sh
+(cd seller-kit && npm ci --ignore-scripts && npm run build)
+(cd examples/seller-hono && npm ci --ignore-scripts)
 (cd facilitator && npm ci --ignore-scripts)
 node --experimental-strip-types e2e/setup-testnet-accounts.ts
 node --experimental-strip-types e2e/setup-play.ts
@@ -28,8 +32,9 @@ To start the seller separately, provide public payment configuration:
 
 ```sh
 SELLER_PAY_TO=G... SELLER_ASSET=C... SELLER_PRICE=0.0001 \
-  node --experimental-strip-types examples/seller-hono/index.ts
+  npm --prefix examples/seller-hono start
 ```
 
-The seller loads Hono and the kit from `facilitator/node_modules`, so no
-example-specific package installation is needed.
+The example consumes `x402-stellar-seller-kit` through the local
+`file:../../seller-kit` dependency; publishing is intentionally not part of
+this repository workflow.

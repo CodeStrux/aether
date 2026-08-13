@@ -1,0 +1,231 @@
+[
+  {
+    "gitSha": "f02-baseline",
+    "generatedAt": "2026-08-12T07:06:44.066Z",
+    "querySet": "queries",
+    "mode": "lexical",
+    "metrics": {
+      "ndcgAt10": 0.6055637947952194,
+      "mrrAt10": 0.5916666666666667,
+      "recallAt50": 0.6416666666666667,
+      "zeroResultRate": 0.3333333333333333,
+      "queries": 60
+    },
+    "byClass": {
+      "capability": {
+        "ndcgAt10": 0,
+        "mrrAt10": 0,
+        "recallAt50": 0,
+        "zeroResultRate": 0.9,
+        "queries": 10
+      },
+      "exact-name": {
+        "ndcgAt10": 1,
+        "mrrAt10": 1,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 10
+      },
+      "mcp-tool": {
+        "ndcgAt10": 0.7785578521428745,
+        "mrrAt10": 0.7,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 10
+      },
+      "misspelling": {
+        "ndcgAt10": 0.8917319412712956,
+        "mrrAt10": 0.9,
+        "recallAt50": 0.85,
+        "zeroResultRate": 0.1,
+        "queries": 10
+      },
+      "parameter-centric": {
+        "ndcgAt10": 0.9630929753571458,
+        "mrrAt10": 0.95,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 10
+      },
+      "task-phrasing": {
+        "ndcgAt10": 0,
+        "mrrAt10": 0,
+        "recallAt50": 0,
+        "zeroResultRate": 1,
+        "queries": 10
+      }
+    }
+  },
+  {
+    "gitSha": "nogit",
+    "generatedAt": "2026-08-12T21:54:32.115Z",
+    "querySet": "f05-holdout",
+    "mode": "lexical",
+    "metrics": {
+      "ndcgAt10": 0.8420619835714305,
+      "mrrAt10": 0.8333333333333334,
+      "recallAt50": 1,
+      "zeroResultRate": 0,
+      "queries": 15
+    },
+    "byClass": {
+      "capability-holdout": {
+        "ndcgAt10": 0.8288662191964322,
+        "mrrAt10": 0.8125,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 8
+      },
+      "task-phrasing-holdout": {
+        "ndcgAt10": 0.8571428571428571,
+        "mrrAt10": 0.8571428571428571,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 7
+      }
+    }
+  },
+  {
+    "gitSha": "nogit",
+    "generatedAt": "2026-08-12T23:22:20.730Z",
+    "querySet": "queries",
+    "mode": "openrouter",
+    "metrics": {
+      "ndcgAt10": 0.8555637947952194,
+      "mrrAt10": 0.8361111111111111,
+      "recallAt50": 0.9583333333333334,
+      "zeroResultRate": 0.016666666666666666,
+      "queries": 60
+    },
+    "byClass": {
+      "capability": {
+        "ndcgAt10": 0.7130929753571458,
+        "mrrAt10": 0.6833333333333333,
+        "recallAt50": 0.9,
+        "zeroResultRate": 0,
+        "queries": 10
+      },
+      "exact-name": {
+        "ndcgAt10": 1,
+        "mrrAt10": 1,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 10
+      },
+      "mcp-tool": {
+        "ndcgAt10": 0.8154648767857289,
+        "mrrAt10": 0.75,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 10
+      },
+      "misspelling": {
+        "ndcgAt10": 0.7917319412712958,
+        "mrrAt10": 0.8,
+        "recallAt50": 0.85,
+        "zeroResultRate": 0.1,
+        "queries": 10
+      },
+      "parameter-centric": {
+        "ndcgAt10": 1,
+        "mrrAt10": 1,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 10
+      },
+      "task-phrasing": {
+        "ndcgAt10": 0.8130929753571458,
+        "mrrAt10": 0.7833333333333333,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 10
+      }
+    }
+  },
+  {
+    "gitSha": "nogit",
+    "generatedAt": "2026-08-12T23:22:51.822Z",
+    "querySet": "queries-holdout",
+    "mode": "openrouter",
+    "metrics": {
+      "ndcgAt10": 0.8666666666666667,
+      "mrrAt10": 0.8666666666666667,
+      "recallAt50": 1,
+      "zeroResultRate": 0,
+      "queries": 15
+    },
+    "byClass": {
+      "capability-holdout": {
+        "ndcgAt10": 0.75,
+        "mrrAt10": 0.75,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 8
+      },
+      "task-phrasing-holdout": {
+        "ndcgAt10": 1,
+        "mrrAt10": 1,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 7
+      }
+    }
+  },
+  {
+    "gitSha": "nogit",
+    "generatedAt": "2026-08-12T23:25:52.793Z",
+    "querySet": "queries",
+    "mode": "lexical",
+    "metrics": {
+      "ndcgAt10": 0.8794084040964426,
+      "mrrAt10": 0.8625,
+      "recallAt50": 0.9583333333333334,
+      "zeroResultRate": 0.016666666666666666,
+      "queries": 60
+    },
+    "byClass": {
+      "capability": {
+        "ndcgAt10": 0.8,
+        "mrrAt10": 0.8,
+        "recallAt50": 0.9,
+        "zeroResultRate": 0,
+        "queries": 10
+      },
+      "exact-name": {
+        "ndcgAt10": 1,
+        "mrrAt10": 1,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 10
+      },
+      "mcp-tool": {
+        "ndcgAt10": 0.7785578521428745,
+        "mrrAt10": 0.7,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 10
+      },
+      "misspelling": {
+        "ndcgAt10": 0.8917319412712956,
+        "mrrAt10": 0.9,
+        "recallAt50": 0.85,
+        "zeroResultRate": 0.1,
+        "queries": 10
+      },
+      "parameter-centric": {
+        "ndcgAt10": 0.9630929753571458,
+        "mrrAt10": 0.95,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 10
+      },
+      "task-phrasing": {
+        "ndcgAt10": 0.8430676558073393,
+        "mrrAt10": 0.825,
+        "recallAt50": 1,
+        "zeroResultRate": 0,
+        "queries": 10
+      }
+    }
+  }
+]

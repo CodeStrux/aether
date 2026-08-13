@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Dense — ui-picker preview</title>
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./base.css">
+  <link rel="stylesheet" href="./components.css">
+
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="shell">
+  <header class="row" style="justify-content:space-between;margin-bottom:var(--space-6)">
+    <div>
+      <span class="eyebrow">screen · light · dense · data</span>
+      <h1 style="margin:0">Data Dense</h1>
+    </div>
+    <ul class="tags"><li class="badge">light</li><li class="badge">dense</li><li class="badge">data</li><li class="badge">compact</li><li class="badge">functional</li></ul>
+  </header>
+<main id="main" class="stack-lg">
+  <p class="prose lede">Maximum rows per screen. Small type, tight rows, hairline rules, nothing decorative. Every pack in the library renders this
+  same page, so the only thing that changes between them is the design language itself.</p>
+
+  <section class="grid">
+    <div class="card">
+      <span class="eyebrow">Requests</span>
+      <div class="stat__value num">128,402</div>
+      <div class="stat__label">last 24 hours</div>
+    </div>
+    <div class="card">
+      <span class="eyebrow">p95 latency</span>
+      <div class="stat__value num">184<span style="font-size:0.5em"> ms</span></div>
+      <div class="stat__label"><span class="status status--ok">within budget</span></div>
+    </div>
+    <div class="card">
+      <span class="eyebrow">Error rate</span>
+      <div class="stat__value num">0.42<span style="font-size:0.5em"> %</span></div>
+      <div class="stat__label"><span class="status status--warn">above target</span></div>
+    </div>
+  </section>
+
+  <section class="grid grid-2">
+    <div class="card">
+      <h2 class="card__title">Deployments</h2>
+      <div class="table-scroll">
+        <table class="table">
+          <caption class="visually-hidden">Recent deployments</caption>
+          <thead><tr><th scope="col">Service</th><th scope="col">Version</th><th scope="col" class="num">Duration</th><th scope="col">State</th></tr></thead>
+          <tbody>
+            <tr><td>gateway</td><td class="num">2.14.0</td><td class="num">48 s</td><td><span class="status status--ok">live</span></td></tr>
+            <tr><td>indexer</td><td class="num">0.9.31</td><td class="num">126 s</td><td><span class="status status--ok">live</span></td></tr>
+            <tr><td>reporter</td><td class="num">1.2.7</td><td class="num">311 s</td><td><span class="status status--bad">rolled back</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Add a service</h2>
+      <div class="field">
+        <label class="field__label" for="p-name">Service name</label>
+        <span class="field__hint" id="p-name-hint">Lowercase, hyphens only. This becomes the subdomain.</span>
+        <input class="field__input" id="p-name" aria-describedby="p-name-hint" value="reporter" />
+      </div>
+      <div class="field">
+        <label class="field__label" for="p-region">Region</label>
+        <input class="field__input" id="p-region" aria-invalid="true" aria-describedby="p-region-err" value="us-central" />
+        <span class="field__error" id="p-region-err">Not a valid region. Try <code>us-central1</code>.</span>
+      </div>
+      <div class="row">
+        <button class="btn" type="button">Create service</button>
+        <button class="btn btn--ghost" type="button">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid grid-2">
+    <div class="callout">
+      <strong>Heads up.</strong> Issue trackers, admin tables, financial and observability tools — anywhere the job is comparing many rows and the user is an operator who works in it daily.
+    </div>
+    <div class="callout callout--warn">
+      <strong>Not for this.</strong> Marketing, onboarding, or anything a person uses once.
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="empty">
+      <p class="empty__title">No incidents in the last 30 days</p>
+      <p style="margin:0">When something pages, it will appear here with its timeline and the on-call who took it.</p>
+      <button class="btn btn--ghost" type="button">View archive</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <span class="eyebrow">Palette</span>
+    <div class="swatches" role="list">
+      <span role="listitem" class="swatch" style="background:var(--bg)" title="--bg"></span>
+      <span role="listitem" class="swatch" style="background:var(--bg-soft)" title="--bg-soft"></span>
+      <span role="listitem" class="swatch" style="background:var(--surface)" title="--surface"></span>
+      <span role="listitem" class="swatch" style="background:var(--rule)" title="--rule"></span>
+      <span role="listitem" class="swatch" style="background:var(--fg-soft)" title="--fg-soft"></span>
+      <span role="listitem" class="swatch" style="background:var(--fg)" title="--fg"></span>
+      <span role="listitem" class="swatch" style="background:var(--accent)" title="--accent"></span>
+      <span role="listitem" class="swatch" style="background:var(--accent-strong)" title="--accent-strong"></span>
+      <span role="listitem" class="swatch" style="background:var(--accent-tint)" title="--accent-tint"></span>
+      <span role="listitem" class="swatch" style="background:var(--amber)" title="--amber"></span>
+      <span role="listitem" class="swatch" style="background:var(--danger)" title="--danger"></span>
+    </div>
+  </section>
+</main>
+</div>
+</body>
+</html>

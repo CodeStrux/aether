@@ -1,16 +1,31 @@
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-type Judgment = Readonly<{ query: string; class: string; judgments: Record<string, 0 | 1 | 2 | 3> }>;
-type MetricSet = Readonly<{ ndcgAt10: number; mrrAt10: number; recallAt50: number; zeroResultRate: number; queries: number }>;
-type Report = Readonly<{ version: 1; gitSha: string; generatedAt: string; metrics: MetricSet; byClass: Record<string, MetricSet> }>;
+import {
+  appendMetricsHistory,
+  assertBaseline,
+  loadJudgments,
+  parseEvalArgs,
+  querySetName,
+  resultFilename,
+  type EvalReport,
+  type Judgment,
+  type MetricSet,
+} from "./runner.ts";
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const requireFromFacilitator = createRequire(new URL("../facilitator/package.json", import.meta.url));
 const { Pool } = requireFromFacilitator("pg") as typeof import("pg");
+
+type EvalPool = InstanceType<typeof Pool>;
+type Candidate = Readonly<{ id: string; score: number }>;
+type Ranker = Readonly<{
+  name: string;
+  rank(candidates: readonly Candidate[], query: string): Promise<readonly Candidate[]>;
+}>;
 
 function databaseUrls(): { control: string; evaluation: string } {
   const source = process.env.DATABASE_URL ?? "postgres://x402f:x402f-local@127.0.0.1:5434/x402f";
@@ -49,14 +64,18 @@ function average(values: number[]): number {
 }
 
 function evaluateQuery(returned: string[], judgments: Judgment["judgments"]): Omit<MetricSet, "queries"> {
-  const gains = returned.slice(0, 10).map((key, index) => ((2 ** (judgments[key] ?? 0)) - 1) / Math.log2(index + 2));
+  const gains = returned.slice(0, 10).map((key, index) =>
+    ((2 ** (judgments[key] ?? 0)) - 1) / Math.log2(index + 2)
+  );
   const ideal = Object.values(judgments).sort((left, right) => right - left).slice(0, 10)
     .map((grade, index) => ((2 ** grade) - 1) / Math.log2(index + 2));
   const relevant = Object.entries(judgments).filter(([, grade]) => grade > 0).map(([key]) => key);
   const first = returned.slice(0, 10).findIndex((key) => (judgments[key] ?? 0) > 0);
   const retrievedRelevant = returned.slice(0, 50).filter((key) => (judgments[key] ?? 0) > 0);
   return {
-    ndcgAt10: ideal.length === 0 ? 0 : gains.reduce((sum, value) => sum + value, 0) / ideal.reduce((sum, value) => sum + value, 0),
+    ndcgAt10: ideal.length === 0
+      ? 0
+      : gains.reduce((sum, value) => sum + value, 0) / ideal.reduce((sum, value) => sum + value, 0),
     mrrAt10: first < 0 ? 0 : 1 / (first + 1),
     recallAt50: relevant.length === 0 ? 0 : retrievedRelevant.length / relevant.length,
     zeroResultRate: returned.length === 0 ? 1 : 0,
@@ -73,8 +92,8 @@ function summarize(rows: Array<Omit<MetricSet, "queries">>): MetricSet {
   };
 }
 
-function printReport(report: Report): void {
-  const rows = [["overall", report.metrics], ...Object.entries(report.byClass)];
+function printReport(report: EvalReport): void {
+  const rows: Array<[string, MetricSet]> = [["overall", report.metrics], ...Object.entries(report.byClass)];
   console.table(rows.map(([label, metrics]) => ({
     class: label,
     queries: metrics.queries,
@@ -85,12 +104,7 @@ function printReport(report: Report): void {
   })));
 }
 
-async function loadJudgments(): Promise<Judgment[]> {
-  return (await readFile(resolve(directory, "queries.jsonl"), "utf8")).trim().split("\n")
-    .map((line) => JSON.parse(line) as Judgment);
-}
-
-async function rebuildDatabase(): Promise<InstanceType<typeof Pool>> {
+async function rebuildDatabase(): Promise<EvalPool> {
   const { control, evaluation } = databaseUrls();
   const controlPool = new Pool({ connectionString: control });
   try {
@@ -106,33 +120,40 @@ async function rebuildDatabase(): Promise<InstanceType<typeof Pool>> {
   return pool;
 }
 
-async function searchWithRealHandler(pool: InstanceType<typeof Pool>, query: string): Promise<string[]> {
+async function searchWithRealHandler(
+  pool: EvalPool,
+  query: string,
+  ranker?: Ranker,
+): Promise<string[]> {
   const [{ createApp }, { createBazaarCatalog }] = await Promise.all([
     import("../facilitator/dist/app.js"),
     import("../facilitator/dist/bazaar/index.js"),
   ]);
-  const catalog = createBazaarCatalog(pool, { searchArrayKey: "both" });
+  const catalog = createBazaarCatalog(pool as never, {
+    searchArrayKey: "both",
+    ranker: ranker as never,
+  });
   const app = createApp({ catalog });
   const response = await app.request("/discovery/search?" + new URLSearchParams({ query, limit: "50" }));
-  if (!response.ok) throw new Error("Search route returned " + response.status + " for " + JSON.stringify(query));
+  if (!response.ok) throw new Error(`Search route returned ${response.status} for ${JSON.stringify(query)}`);
   const body = await response.json() as Record<string, unknown>;
   const listings = Array.isArray(body.resources) ? body.resources : Array.isArray(body.items) ? body.items : [];
   return listings.map(resourceKey).filter((key): key is string => key !== undefined);
 }
 
-async function fixtureKeysWithRealHandler(pool: InstanceType<typeof Pool>): Promise<Set<string>> {
+async function fixtureKeysWithRealHandler(pool: EvalPool): Promise<Set<string>> {
   const [{ createApp }, { createBazaarCatalog }] = await Promise.all([
     import("../facilitator/dist/app.js"),
     import("../facilitator/dist/bazaar/index.js"),
   ]);
-  const app = createApp({ catalog: createBazaarCatalog(pool, { searchArrayKey: "both" }) });
+  const app = createApp({ catalog: createBazaarCatalog(pool as never, { searchArrayKey: "both" }) });
   const keys = new Set<string>();
   let offset = 0;
   for (;;) {
     const response = await app.request(
       "/discovery/resources?" + new URLSearchParams({ limit: "100", offset: String(offset) }),
     );
-    if (!response.ok) throw new Error("List route returned " + response.status);
+    if (!response.ok) throw new Error(`List route returned ${response.status}`);
     const body = await response.json() as Record<string, unknown>;
     const listings = Array.isArray(body.items) ? body.items : [];
     for (const listing of listings) {
@@ -157,8 +178,7 @@ function assertJudgmentsReferenceFixture(judgments: Judgment[], fixtureKeys: Rea
   }
   if (missing.size > 0) {
     throw new Error(
-      "Evaluation judgments reference resources absent from the fixture: " +
-      [...missing].sort().join(", "),
+      "Evaluation judgments reference resources absent from the fixture: " + [...missing].sort().join(", "),
     );
   }
 }
@@ -168,48 +188,123 @@ function gitSha(): string {
     return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
       cwd: resolve(directory, ".."),
       encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
     }).trim();
   } catch {
     return "nogit";
   }
 }
 
-async function checkBaseline(report: Report): Promise<void> {
-  const baseline = JSON.parse(await readFile(resolve(directory, "baseline.json"), "utf8")) as Partial<Report> & { status?: string };
-  if (baseline.status === "pending-local-postgres") {
-    throw new Error("eval/baseline.json is pending a PostgreSQL-backed run; run eval/run.ts without --check first");
+async function prepareReranker(pool: EvalPool): Promise<Readonly<{
+  ranker: Ranker;
+  assertComplete(): void;
+}>> {
+  const [{ parseSearchRerankConfig }, embeddings, { createBazaarStore }] = await Promise.all([
+    import("../facilitator/dist/config.js"),
+    import("../facilitator/dist/bazaar/embeddings.js"),
+    import("../facilitator/dist/bazaar/store.js"),
+  ]);
+  const config = parseSearchRerankConfig(process.env);
+  if (config.provider !== "openrouter") {
+    throw new Error("--rerank requires SEARCH_RERANK=openrouter and its OpenRouter settings");
   }
-  const expected = baseline.metrics?.ndcgAt10;
-  if (typeof expected !== "number" || expected <= 0) throw new Error("eval/baseline.json has no valid nDCG@10 baseline");
-  if (report.metrics.ndcgAt10 < expected * 0.98) {
-    throw new Error("nDCG@10 regressed from " + expected.toFixed(4) + " to " + report.metrics.ndcgAt10.toFixed(4) + " (more than 2%)");
+  const provider = new embeddings.OpenRouterEmbeddingClient({
+    apiKey: config.apiKey,
+    model: config.model,
+  });
+  const indexer = embeddings.createEmbeddingIndexer(
+    pool as never,
+    provider,
+    config.model,
+    config.timeoutMs,
+  );
+  const store = createBazaarStore(pool as never);
+  const listings = [];
+  for (let offset = 0;;) {
+    const page = await store.list({ limit: 100, offset });
+    listings.push(...page.items);
+    offset += page.items.length;
+    if (page.items.length === 0 || offset >= page.total) break;
   }
+  await indexer.indexMany(listings);
+
+  const base = embeddings.createEmbeddingRanker(
+    pool as never,
+    provider,
+    config.model,
+    config.timeoutMs,
+  );
+  let attempted = 0;
+  let completed = 0;
+  const ranker: Ranker = {
+    name: base.name,
+    async rank(candidates, query) {
+      attempted += 1;
+      const ranked = await base.rank(candidates as never, query);
+      completed += 1;
+      return ranked;
+    },
+  };
+  return {
+    ranker,
+    assertComplete() {
+      if (attempted === 0 || completed !== attempted) {
+        throw new Error("Rerank evaluation was incomplete; no rerank metrics were written");
+      }
+    },
+  };
 }
 
 async function main(): Promise<void> {
-  const check = process.argv.slice(2).includes("--check");
-  const judgments = await loadJudgments();
+  const args = parseEvalArgs(process.argv.slice(2));
+  const judgments = await loadJudgments(args.queriesPath);
   const pool = await rebuildDatabase();
   try {
     assertJudgmentsReferenceFixture(judgments, await fixtureKeysWithRealHandler(pool));
+    const reranking = args.rerank ? await prepareReranker(pool) : undefined;
     const rows: Array<{ class: string; metric: Omit<MetricSet, "queries"> }> = [];
     for (const judgment of judgments) {
-      rows.push({ class: judgment.class, metric: evaluateQuery(await searchWithRealHandler(pool, judgment.query), judgment.judgments) });
+      rows.push({
+        class: judgment.class,
+        metric: evaluateQuery(
+          await searchWithRealHandler(pool, judgment.query, reranking?.ranker),
+          judgment.judgments,
+        ),
+      });
     }
+    reranking?.assertComplete();
     const byClass = Object.fromEntries([...new Set(rows.map((row) => row.class))].sort().map((klass) => [
-      klass, summarize(rows.filter((row) => row.class === klass).map((row) => row.metric)),
+      klass,
+      summarize(rows.filter((row) => row.class === klass).map((row) => row.metric)),
     ]));
-    const report: Report = {
-      version: 1, gitSha: gitSha(), generatedAt: new Date().toISOString(),
-      metrics: summarize(rows.map((row) => row.metric)), byClass,
+    const report: EvalReport = {
+      version: 1,
+      gitSha: gitSha(),
+      generatedAt: new Date().toISOString(),
+      metrics: summarize(rows.map((row) => row.metric)),
+      byClass,
     };
     await mkdir(resolve(directory, "results"), { recursive: true });
-    await writeFile(resolve(directory, "results", report.gitSha + ".json"), JSON.stringify(report, null, 2) + "\n");
+    await writeFile(
+      resolve(directory, "results", resultFilename(report.gitSha, args.queriesPath, args.rerank)),
+      JSON.stringify(report, null, 2) + "\n",
+    );
+    await appendMetricsHistory(
+      resolve(directory, "../ui/metrics-history.json"),
+      report,
+      querySetName(args.queriesPath),
+      args.rerank ? "openrouter" : "lexical",
+    );
     printReport(report);
-    if (check) await checkBaseline(report);
+    if (args.check) {
+      const baseline = JSON.parse(await readFile(resolve(directory, "baseline.json"), "utf8"));
+      assertBaseline(report, baseline);
+    }
   } finally {
     await pool.end();
   }
 }
 
-await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  await main();
+}

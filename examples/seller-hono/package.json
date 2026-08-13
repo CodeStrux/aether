@@ -1,0 +1,19 @@
+{
+  "name": "x402-stellar-seller-hono-example",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --experimental-strip-types index.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.0",
+    "hono": "4.13.1",
+    "x402-stellar-kit": "0.2.0",
+    "x402-stellar-seller-kit": "file:../../seller-kit"
+  }
+}

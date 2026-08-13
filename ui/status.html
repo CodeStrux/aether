@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2diVaBSzqAaQhZQIbXvMNMpnho9uIiBBhH/CNIjvoj0='; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+  <title>Stellar Bazaar status</title>
+  <script>(function(){try{var s=localStorage.getItem('ui-theme');var t=(s==='light'||s==='dark')?s:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./base.css">
+  <link rel="stylesheet" href="./components.css">
+  <link rel="stylesheet" href="./app.css">
+  <script src="./status.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to status</a>
+  <header class="app-header">
+    <div class="app-shell app-header__row">
+      <a class="brand" href="./index.html">Stellar Bazaar</a>
+      <nav class="app-nav" aria-label="Primary">
+        <a href="./index.html">Catalog</a>
+        <a href="./status.html" aria-current="page">Status</a>
+      </nav>
+      <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch colour theme">Theme</button>
+    </div>
+  </header>
+
+  <main class="app-shell page" id="main">
+    <div class="page-intro">
+      <h1>Status</h1>
+      <p>Network health, settlement channel capacity, catalog size, and measured search history.</p>
+      <button class="btn btn--ghost" id="refresh-status" type="button">Refresh</button>
+    </div>
+
+    <section class="summary-grid" id="summary" aria-label="Service summary" aria-busy="true">
+      <article class="summary-card">
+        <div class="summary-card__label">Service</div>
+        <div class="summary-card__value">Loading</div>
+      </article>
+    </section>
+
+    <section aria-labelledby="network-title">
+      <div class="panel-heading">
+        <h2 id="network-title">Networks and Channels</h2>
+        <span class="status-message" id="health-message" aria-live="polite">Reading /health</span>
+      </div>
+      <div class="network-grid" id="network-grid"></div>
+    </section>
+
+    <section class="metrics-card" aria-labelledby="metrics-title">
+      <div class="panel-heading">
+        <h2 id="metrics-title">Eval history</h2>
+        <span class="status-message" id="metrics-message" aria-live="polite">Reading metrics history</span>
+      </div>
+      <div class="table-scroll">
+        <table class="table" aria-describedby="metrics-title">
+          <thead>
+            <tr>
+              <th scope="col">Run</th>
+              <th scope="col">Query set</th>
+              <th scope="col">Mode</th>
+              <th scope="col" class="num">nDCG@10 · %</th>
+              <th scope="col" class="num">MRR@10 · %</th>
+              <th scope="col" class="num">Recall@50 · %</th>
+              <th scope="col" class="num">Zero · %</th>
+            </tr>
+          </thead>
+          <tbody id="metrics-body"></tbody>
+        </table>
+      </div>
+      <h3 class="section-label">Latest classes</h3>
+      <div class="table-scroll">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Class</th>
+              <th scope="col" class="num">nDCG@10 · %</th>
+              <th scope="col" class="num">MRR@10 · %</th>
+              <th scope="col" class="num">Recall@50 · %</th>
+              <th scope="col" class="num">Zero · %</th>
+            </tr>
+          </thead>
+          <tbody id="class-metrics-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <noscript><p class="state-panel error-panel">JavaScript is required to read live health and metric history.</p></noscript>
+  </main>
+</body>
+</html>

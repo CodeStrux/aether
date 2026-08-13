@@ -32,3 +32,49 @@ re-run `e2e/run-testnet.sh`.
 2026-08-12 | stellar:testnet | exact | settled `d400e2f471b640163853f219af76ef95b22170c2e0e68cbfec232bd0176cfefe` | `2026-08-12-testnet.log`
 2026-08-12 | stellar:testnet | exact | settled `d442fa91b082c335197b6ebbaaf9740dcd22ab468765221ad42ed07d0213be0e` | `2026-08-12-testnet.log`
 2026-08-12 | stellar:testnet | exact | settled `fa96450fdf0454152f65d3d1f02ade1d8838c71f504223c84082a57aeb5efda6` | `2026-08-12-testnet.log`
+
+## P5 — search quality, measured (2026-08-12)
+
+f05 settles no payments, so it contributes no hashes. Its evidence is measurement, produced
+by `eval/run.ts` against the frozen 152-listing fixture through the in-process HTTP handler
+and real PostgreSQL FTS/trigram operators — never by scoring SQL directly.
+
+| Class | f02 baseline | f05 lexical | Held-out (pre-registered) |
+|---|---:|---:|---:|
+| overall nDCG@10 | 0.6056 | **0.8794** | 0.8421 |
+| capability | 0.0000 | **0.8000** | 0.8289 |
+| task-phrasing | 0.0000 | **0.8431** | 0.8571 |
+| exact-name | 1.0000 | 1.0000 | — |
+| mcp-tool | 0.7786 | 0.7786 | — |
+| misspelling | 0.8917 | 0.8917 | — |
+| parameter-centric | 0.9631 | 0.9631 | — |
+| zero-result rate | 0.3333 | **0.0167** | 0.0000 |
+
+The held-out column is 15 queries written before implementation began and kept outside the
+repository until scoring, mirroring the labelled set's judgment convention. Landing within
+noise of the labelled scores is what distinguishes a retrieval improvement from a table
+fitted to its own benchmark. Both sets are committed (`eval/queries.jsonl`,
+`eval/queries-holdout.jsonl`) and the run is reproducible per `eval/README.md`.
+
+Attribution, measured separately and reported in `eval/README.md`: the phrasing-independent
+OR content-word fallback carries capability and task-phrasing from 0.0000 to 0.3500 on its
+own (zero-result 0.9/1.0 → 0.4/0.4); the committed concept-alias table supplies the rest.
+
+### Embedding rerank — measured, and it does not pay for itself
+
+Run 2026-08-12 with a real operator-owned OpenRouter key against
+`openai/text-embedding-3-small`, cosine rerank of the top-50 lexical candidates:
+
+| | Lexical | + rerank |
+|---|---:|---:|
+| overall, 60 labelled queries | **0.8794** | 0.8556 (−2.7%) |
+| overall, 15 held-out queries | 0.8421 | **0.8667** (+2.9%) |
+| capability (labelled / held-out) | 0.8000 / 0.8289 | 0.7131 / 0.7500 |
+| task-phrasing (labelled / held-out) | 0.8431 / 0.8571 | 0.8131 / 1.0000 |
+
+Net negative on the labelled set, a wash overall. The consistent effect is that terse
+capability fragments get worse — semantic similarity promotes the corpus's near-identical
+generic listings over the specific named one — while long natural-language phrasings
+benefit. This is why the feature ships **off by default**: a measured reason, not a
+cautious guess. Full table and caveats in `eval/README.md`. The lexical baseline that
+`--check` guards is unaffected; rerank runs write separate `-rerank` reports.

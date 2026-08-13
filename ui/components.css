@@ -1,0 +1,54 @@
+/*
+ * Data Dense — signature layer.
+ *
+ * Loaded AFTER web/base.css. The signature is subtraction: rows get tighter,
+ * chrome gets thinner, and nothing is allowed to occupy vertical space it has
+ * not earned. Every pixel of padding removed here is a row the operator can
+ * see without scrolling.
+ */
+
+/* ── Rows ────────────────────────────────────────────────────────────────── */
+
+/*
+ * A row is one line of text plus its padding — never a tall box with the
+ * content optically centred. Fixed height keeps the scroll position honest
+ * when the table virtualises.
+ */
+.table td,
+.table th {
+  height: var(--x-row-height, 28px);
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+}
+.table td { border-bottom: var(--border) solid var(--rule-soft); }
+.table tbody tr:hover { background: var(--bg-soft); }
+.table tbody tr[aria-selected="true"] { background: var(--accent-tint); }
+
+/* Zebra earns its place past about seven columns, and not before. */
+.table--zebra tbody tr:nth-child(even) { background: var(--bg-soft); }
+
+/* ── Thin chrome ─────────────────────────────────────────────────────────── */
+
+.card { box-shadow: var(--shadow); padding: var(--space-4); }
+.card__title { font-size: var(--text-base); margin-bottom: var(--space-2); }
+.inset { padding: var(--space-3); }
+.badge { padding: 0 var(--space-2); }
+.eyebrow { margin-bottom: var(--space-1); letter-spacing: 0.1em; }
+
+/*
+ * The toolbar above a table: filters, counts, actions, all on one line.
+ * If it needs two lines there are too many controls.
+ */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border-bottom: var(--border) solid var(--rule);
+}
+.toolbar__count { margin-left: auto; color: var(--fg-soft); font-variant-numeric: tabular-nums; }
+
+/* A meter reads at a glance where a percentage has to be parsed. */
+.meter { height: 4px; background: var(--bg-soft); border-radius: 2px; overflow: hidden; }
+.meter__fill { height: 100%; background: var(--accent); }

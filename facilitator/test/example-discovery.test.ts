@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
 
-import { declareDiscovery } from "../../examples/seller-hono/discovery.js";
+import { declareDiscovery } from "../../seller-kit/src/index.js";
 import {
   createExtensionForwardingFetch,
   recordBazaarEvidence,

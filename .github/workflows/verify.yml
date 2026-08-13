@@ -21,6 +21,7 @@ jobs:
           cache-dependency-path: |
             facilitator/package-lock.json
             mcp/package-lock.json
+            seller-kit/package-lock.json
       - name: Verify facilitator
         working-directory: facilitator
         run: |
@@ -31,7 +32,48 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm run verify
+      - name: Verify seller kit
+        working-directory: seller-kit
+        run: |
+          npm ci --ignore-scripts
+          npm run verify
       - name: Scan repository
         run: scripts/secret-scan.sh
       - name: Check production licenses
         run: scripts/license-check.sh
+
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: x402f
+          POSTGRES_USER: x402f
+          POSTGRES_PASSWORD: x402f-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U x402f -d x402f"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://x402f:x402f-ci@127.0.0.1:5432/x402f
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: facilitator/package-lock.json
+      - name: Build facilitator
+        working-directory: facilitator
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+      - name: Check Bazaar evaluation baseline
+        run: node --experimental-strip-types eval/run.ts --check

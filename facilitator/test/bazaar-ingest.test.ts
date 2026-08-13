@@ -167,6 +167,40 @@ describe("Bazaar ingest", () => {
     expect(client.release).toHaveBeenCalledOnce();
   });
 
+  it("schedules lazy embedding only after a listing transaction commits", async () => {
+    const events: string[] = [];
+    const listing = {
+      id: crypto.randomUUID(), network: requirements.network,
+      resourceUrl: "http://127.0.0.1:8787/convert", toolName: null,
+      payTo: requirements.payTo, type: "http", info: validPayload.extensions.bazaar.info,
+      inputSchema: schema, routeTemplate: null, serviceName: "PLAY FX",
+      description: validPayload.resource.description, tags: ["fx", "currency"],
+      iconUrl: validPayload.resource.iconUrl, mimeType: validPayload.resource.mimeType,
+      paramText: "Source currency code", accepts: [requirements],
+      lastSettleTx: "f".repeat(64), firstSeenAt: new Date(), lastSeenAt: new Date(),
+      timesSeen: 1, version: 1, delistedAt: null,
+    };
+    const client = {
+      async query(sql: string) {
+        if (/insert into resources/iu.test(sql)) return { rowCount: 1, rows: [listing] };
+        if (/commit/iu.test(sql)) events.push("commit");
+        return { rowCount: 1, rows: [] };
+      },
+      release: vi.fn(),
+    };
+    const onListing = vi.fn(async () => { events.push("embed"); });
+
+    await expect(catalogOnSettle(
+      { connect: vi.fn(async () => client) } as never,
+      validPayload,
+      requirements,
+      "f".repeat(64),
+      { budgetMs: 100, onListing },
+    )).resolves.toEqual({ status: "success" });
+    await vi.waitFor(() => expect(onListing).toHaveBeenCalledWith(listing));
+    expect(events).toEqual(["commit", "embed"]);
+  });
+
   it("records an invalid route-template soft drop while using the concrete path", async () => {
     const payload = structuredClone(validPayload);
     payload.resource.tags = ["fx", "currency"];

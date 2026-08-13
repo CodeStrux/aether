@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2diVaBSzqAaQhZQIbXvMNMpnho9uIiBBhH/CNIjvoj0='; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Stellar Bazaar catalog</title>
+  <script>(function(){try{var s=localStorage.getItem('ui-theme');var t=(s==='light'||s==='dark')?s:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./base.css">
+  <link rel="stylesheet" href="./components.css">
+  <link rel="stylesheet" href="./app.css">
+  <script src="./catalog.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to catalog</a>
+  <header class="app-header">
+    <div class="app-shell app-header__row">
+      <a class="brand" href="./index.html">Stellar Bazaar</a>
+      <nav class="app-nav" aria-label="Primary">
+        <a href="./index.html" aria-current="page">Catalog</a>
+        <a href="./status.html">Status</a>
+      </nav>
+      <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch colour theme">Theme</button>
+    </div>
+  </header>
+
+  <main class="app-shell page" id="main">
+    <div class="page-intro">
+      <h1>Catalog</h1>
+      <p>Paid HTTP resources and MCP tools observed after successful settlement.</p>
+    </div>
+
+    <section class="search-panel" aria-labelledby="search-title">
+      <h2 class="visually-hidden" id="search-title">Search Bazaar listings</h2>
+      <form class="search-form" id="search-form" role="search">
+        <label class="visually-hidden" for="search-query">Search services, capabilities, or tasks</label>
+        <input class="field__input" id="search-query" name="query" type="search" autocomplete="off" placeholder="Search services, capabilities, or tasks">
+        <button class="btn" type="submit">Search</button>
+      </form>
+      <div class="filter-bar">
+        <fieldset class="filter-group" data-filter-group="type">
+          <legend>Type</legend>
+          <button class="filter-chip" type="button" data-value="" aria-pressed="true">All</button>
+          <button class="filter-chip" type="button" data-value="http" aria-pressed="false">HTTP</button>
+          <button class="filter-chip" type="button" data-value="mcp" aria-pressed="false">MCP</button>
+        </fieldset>
+        <fieldset class="filter-group" data-filter-group="network">
+          <legend>Network</legend>
+          <button class="filter-chip" type="button" data-value="" aria-pressed="true">All</button>
+          <button class="filter-chip" type="button" data-value="stellar:testnet" aria-pressed="false">Testnet</button>
+          <button class="filter-chip" type="button" data-value="stellar:pubnet" aria-pressed="false">Pubnet</button>
+        </fieldset>
+      </div>
+    </section>
+
+    <div class="result-bar" aria-live="polite">
+      <span id="result-label">Loading catalog</span>
+      <span class="result-bar__count" id="result-count">—</span>
+    </div>
+    <section class="catalog-list" id="catalog-list" aria-label="Bazaar listings" aria-busy="true">
+      <div class="table-scroll">
+        <table class="table catalog-table">
+          <caption class="visually-hidden">Bazaar listings matching the current search and filters</caption>
+          <thead>
+            <tr>
+              <th scope="col">Service</th>
+              <th scope="col">Type</th>
+              <th scope="col">Network</th>
+              <th scope="col" class="num">Price</th>
+              <th scope="col">Asset</th>
+              <th scope="col" class="num">Last seen</th>
+              <th scope="col" class="num">Settlement</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-body"></tbody>
+        </table>
+      </div>
+      <div id="catalog-state">
+        <div class="state-panel"><strong>Loading</strong>Reading the live catalog.</div>
+      </div>
+    </section>
+    <noscript><p class="state-panel error-panel">JavaScript is required to query the Bazaar catalog.</p></noscript>
+  </main>
+</body>
+</html>

@@ -29,6 +29,43 @@ describe("parseConfig", () => {
     expect(config.idempotencySweepMs).toBe(5_000);
     expect(config.bazaarIngestBudgetMs).toBe(250);
     expect(config.bazaarSearchArrayKey).toBe("both");
+    expect(config.searchRerank).toEqual({ provider: "off" });
+  });
+
+  it("enables OpenRouter reranking only with an explicit key and model", () => {
+    const config = parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      SEARCH_RERANK: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-key",
+      SEARCH_RERANK_MODEL: "vendor/embedding-model",
+      SEARCH_RERANK_TIMEOUT_MS: "1200",
+    });
+
+    expect(config.searchRerank).toEqual({
+      provider: "openrouter",
+      apiKey: "openrouter-key",
+      model: "vendor/embedding-model",
+      timeoutMs: 1_200,
+    });
+  });
+
+  it.each([
+    ["OPENROUTER_API_KEY", undefined],
+    ["SEARCH_RERANK_MODEL", undefined],
+    ["SEARCH_RERANK_TIMEOUT_MS", "0"],
+  ])("rejects an invalid OpenRouter setting: %s", (variable, value) => {
+    const env: Record<string, string | undefined> = {
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      SEARCH_RERANK: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-key",
+      SEARCH_RERANK_MODEL: "vendor/embedding-model",
+      ...(value === undefined ? {} : { [variable]: value }),
+    };
+    if (value === undefined) delete env[variable];
+
+    expect(() => parseConfig(env)).toThrow(new ConfigError(variable));
   });
 
   it("disables the idempotency sweeper by default only in tests", () => {

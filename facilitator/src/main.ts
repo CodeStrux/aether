@@ -3,6 +3,11 @@ import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 
 import { createApp } from "./app.js";
+import {
+  createEmbeddingIndexer,
+  createEmbeddingRanker,
+  OpenRouterEmbeddingClient,
+} from "./bazaar/embeddings.js";
 import { createBazaarCatalog } from "./bazaar/index.js";
 import { parseConfig, redactSecrets } from "./config.js";
 import { runMigrations } from "./db/migrate.js";
@@ -30,9 +35,33 @@ async function main(): Promise<void> {
   const settlementStore = createSettlementStore(pool, {
     lockTimeoutMs: config.settleLockTimeoutMs,
   });
+  const embeddingClient = config.searchRerank.provider === "openrouter"
+    ? new OpenRouterEmbeddingClient({
+      apiKey: config.searchRerank.apiKey,
+      model: config.searchRerank.model,
+    })
+    : undefined;
+  const embeddingIndexer = embeddingClient && config.searchRerank.provider === "openrouter"
+    ? createEmbeddingIndexer(
+      pool,
+      embeddingClient,
+      config.searchRerank.model,
+      config.searchRerank.timeoutMs,
+    )
+    : undefined;
+  const ranker = embeddingClient && config.searchRerank.provider === "openrouter"
+    ? createEmbeddingRanker(
+      pool,
+      embeddingClient,
+      config.searchRerank.model,
+      config.searchRerank.timeoutMs,
+    )
+    : undefined;
   const catalog = createBazaarCatalog(pool, {
     ingestBudgetMs: config.bazaarIngestBudgetMs,
     searchArrayKey: config.bazaarSearchArrayKey,
+    ranker,
+    onListing: embeddingIndexer?.index,
   });
   for (const pending of await settlementStore.pendingSubmissions()) {
     const engine = engineByNetwork.get(pending.network as "stellar:testnet" | "stellar:pubnet");
@@ -57,6 +86,7 @@ async function main(): Promise<void> {
     checkDb: async () => {
       await pool.query("select 1");
     },
+    uiDirectory: fileURLToPath(new URL("../../ui", import.meta.url)),
   });
 
   let sweepTimer: ReturnType<typeof setInterval> | undefined;

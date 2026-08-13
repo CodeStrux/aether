@@ -27,7 +27,7 @@ if [ -n "$CACHED_CHECKER" ]; then
   fi
 fi
 
-for package_dir in facilitator upto-stellar mcp; do
+for package_dir in facilitator upto-stellar mcp seller-kit; do
   say "license-check: $package_dir"
   if ! (
     cd "$ROOT/$package_dir"

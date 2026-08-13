@@ -26,6 +26,15 @@ describe("Bazaar migration contract", () => {
     expect(sql).toContain("create table if not exists moderation_actions");
     expect(sql).toContain("create table if not exists search_log");
   });
+
+  it("stores provider/model-scoped vectors without requiring a database extension", async () => {
+    const sql = await readFile(new URL("../migrations/004_resource_embeddings.sql", import.meta.url), "utf8");
+
+    expect(sql).toContain("create table if not exists resource_embeddings");
+    expect(sql).toContain("embedding double precision[]");
+    expect(sql).toContain("primary key (resource_id, model)");
+    expect(sql).not.toContain("vector(");
+  });
 });
 
 if (!databaseUrl) {

@@ -34,6 +34,7 @@ export function createBazaarCatalog(
     ingestBudgetMs?: number;
     searchArrayKey?: SearchArrayKey;
     ranker?: Ranker;
+    onListing?: (listing: ListingRow) => Promise<void> | void;
   }>,
 ): BazaarCatalog {
   const store = createBazaarStore(pool);
@@ -42,6 +43,7 @@ export function createBazaarCatalog(
     catalog: (payload, requirements, settleTx) =>
       catalogOnSettle(pool, payload, requirements, settleTx, {
         budgetMs: options.ingestBudgetMs ?? 250,
+        onListing: options.onListing,
       }),
     async list(filters) {
       const result = await store.list(filters);

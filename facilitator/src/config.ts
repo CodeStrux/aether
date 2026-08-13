@@ -24,7 +24,17 @@ export type AppConfig = Readonly<{
   staleSubmittingMs: number;
   bazaarIngestBudgetMs: number;
   bazaarSearchArrayKey: "resources" | "items" | "both";
+  searchRerank: SearchRerankConfig;
 }>;
+
+export type SearchRerankConfig =
+  | Readonly<{ provider: "off" }>
+  | Readonly<{
+    provider: "openrouter";
+    apiKey: string;
+    model: string;
+    timeoutMs: number;
+  }>;
 
 export class ConfigError extends Error {
   constructor(variable: string) {
@@ -135,6 +145,37 @@ function networkConfig(
   });
 }
 
+export function parseSearchRerankConfig(
+  env: Record<string, string | undefined> = process.env,
+): SearchRerankConfig {
+  const provider = parseVariable(
+    z.enum(["off", "openrouter"]).default("off"),
+    env.SEARCH_RERANK,
+    "SEARCH_RERANK",
+  );
+  if (provider === "off") return Object.freeze({ provider: "off" });
+  const apiKey = parseVariable(
+    z.string().min(1).max(1_024).refine((value) => value.trim() === value),
+    env.OPENROUTER_API_KEY,
+    "OPENROUTER_API_KEY",
+  );
+  const model = parseVariable(
+    z.string().min(1).max(200).regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/u),
+    env.SEARCH_RERANK_MODEL,
+    "SEARCH_RERANK_MODEL",
+  );
+  return Object.freeze({
+    provider,
+    apiKey,
+    model,
+    timeoutMs: parseVariable(
+      numberVariable(800, 1, 30_000),
+      env.SEARCH_RERANK_TIMEOUT_MS,
+      "SEARCH_RERANK_TIMEOUT_MS",
+    ),
+  });
+}
+
 /** Parse process environment once at startup, without ever echoing values in failures. */
 export function parseConfig(env: Record<string, string | undefined> = process.env): AppConfig {
   const selected = parseVariable(
@@ -205,5 +246,6 @@ export function parseConfig(env: Record<string, string | undefined> = process.en
       env.BAZAAR_SEARCH_ARRAY_KEY,
       "BAZAAR_SEARCH_ARRAY_KEY",
     ),
+    searchRerank: parseSearchRerankConfig(env),
   });
 }

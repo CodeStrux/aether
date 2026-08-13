@@ -1,0 +1,45 @@
+{
+  "name": "x402-stellar-seller-kit",
+  "version": "0.0.0",
+  "description": "Build-time-safe Bazaar discovery declarations for x402 Stellar sellers.",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "x402",
+    "stellar",
+    "bazaar",
+    "seller"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "pack:check": "npm pack --dry-run --json --cache /tmp/x402-stellar-seller-kit-npm-cache > /dev/null",
+    "verify": "npm run build && npm run test && npm run pack:check"
+  },
+  "dependencies": {
+    "ajv": "8.17.1",
+    "x402-stellar-kit": "0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "6.0.3",
+    "vitest": "4.1.10",
+    "x402-stellar-facilitator": "file:../facilitator"
+  }
+}

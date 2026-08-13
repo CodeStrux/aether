@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { QueryResultRow } from "pg";
 
+import { expandSearchQuery } from "./search-expansions.js";
 import {
   buildListWhere,
   RESOURCE_SELECT_COLUMNS,
@@ -16,6 +17,32 @@ export const RANK_WEIGHTS = Object.freeze({
   recency: 0.15,
   popularity: 0.10,
 });
+
+const OR_FALLBACK_PENALTY = 0.90;
+const EXPANSION_PENALTY = 0.80;
+const MAX_CONTENT_WORDS = 32;
+const MAX_CONTENT_WORD_LENGTH = 64;
+const CONTENT_WORD = /[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu;
+const STOP_WORDS = new Set([
+  "a", "about", "an", "and", "are", "as", "at", "be", "by", "can", "could",
+  "for", "from", "i", "in", "into", "is", "it", "me", "my", "need", "of", "on",
+  "or", "please", "that", "the", "this", "to", "want", "with", "would",
+]);
+
+/** Build a bounded websearch OR expression without carrying query operators into SQL. */
+export function contentWordOrQuery(query: string): string {
+  const words: string[] = [];
+  const seen = new Set<string>();
+  for (const match of query.matchAll(CONTENT_WORD)) {
+    const word = match[0].slice(0, MAX_CONTENT_WORD_LENGTH);
+    const key = word.toLocaleLowerCase("en-US");
+    if (STOP_WORDS.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    words.push(word);
+    if (words.length === MAX_CONTENT_WORDS) break;
+  }
+  return words.join(" OR ");
+}
 
 export type SearchCandidate = ListingRow & Readonly<{ score: number }>;
 
@@ -106,8 +133,15 @@ export async function searchResources(
     scheme: request.scheme,
     network: request.network,
     extensions: request.extensions,
-  } as Omit<ListFilters, "limit" | "offset">, 2);
-  const values = [request.query, ...where.values, request.limit + 1, offset];
+  } as Omit<ListFilters, "limit" | "offset">, 4);
+  const values = [
+    request.query,
+    contentWordOrQuery(request.query),
+    expandSearchQuery(request.query),
+    ...where.values,
+    request.limit + 1,
+    offset,
+  ];
   const limitIndex = where.nextIndex;
   const offsetIndex = where.nextIndex + 1;
   const lexical = RANK_WEIGHTS.lexical.toFixed(2);
@@ -116,9 +150,15 @@ export async function searchResources(
   const popularity = RANK_WEIGHTS.popularity.toFixed(2);
 
   const result = await db.query<SearchCandidate & QueryResultRow>(
-    `with ranked as (
+    `with query_params as (
+       select
+         websearch_to_tsquery('english', $1) as direct_query,
+         websearch_to_tsquery('english', $2) as fallback_query,
+         websearch_to_tsquery('english', $3) as expansion_query
+     ),
+     direct_candidates as (
        select ${RESOURCE_SELECT_COLUMNS},
-         ${lexical} * ts_rank_cd(search_tsv, websearch_to_tsquery('english', $1)) +
+         ${lexical} * ts_rank_cd(search_tsv, direct_query) +
          ${trgm} * greatest(
            similarity(coalesce(service_name, ''), $1),
            similarity(coalesce(tool_name, ''), $1)
@@ -126,12 +166,60 @@ export async function searchResources(
          ${recency} * power(0.5, extract(epoch from (now() - last_seen_at)) / 86400.0 / 14.0) +
          ${popularity} * ln(1 + times_seen) as score
        from resources
+       cross join query_params
        where ${where.clause}
          and (
-           search_tsv @@ websearch_to_tsquery('english', $1)
+           search_tsv @@ direct_query
            or similarity(service_name, $1) > 0.3
            or similarity(coalesce(tool_name, ''), $1) > 0.3
          )
+     ),
+     fallback_candidates as (
+       select ${RESOURCE_SELECT_COLUMNS},
+         ${OR_FALLBACK_PENALTY.toFixed(2)} * (
+           ${lexical} * ts_rank_cd(search_tsv, fallback_query) +
+           ${trgm} * greatest(
+             similarity(coalesce(service_name, ''), $1),
+             similarity(coalesce(tool_name, ''), $1)
+           ) +
+           ${recency} * power(0.5, extract(epoch from (now() - last_seen_at)) / 86400.0 / 14.0) +
+           ${popularity} * ln(1 + times_seen)
+         ) as score
+       from resources
+       cross join query_params
+       where ${where.clause}
+         and not exists (select 1 from direct_candidates)
+         and search_tsv @@ fallback_query
+     ),
+     expansion_candidates as (
+       select ${RESOURCE_SELECT_COLUMNS},
+         ${EXPANSION_PENALTY.toFixed(2)} * (
+           ${lexical} * ts_rank_cd(search_tsv, expansion_query) +
+           ${trgm} * greatest(
+             similarity(coalesce(service_name, ''), $3),
+             similarity(coalesce(tool_name, ''), $3)
+           ) +
+           ${recency} * power(0.5, extract(epoch from (now() - last_seen_at)) / 86400.0 / 14.0) +
+           ${popularity} * ln(1 + times_seen)
+         ) as score
+       from resources
+       cross join query_params
+       where ${where.clause}
+         and not exists (select 1 from direct_candidates)
+         and numnode(expansion_query) > 0
+         and search_tsv @@ expansion_query
+     ),
+     all_candidates as (
+       select * from direct_candidates
+       union all
+       select * from fallback_candidates
+       union all
+       select * from expansion_candidates
+     ),
+     ranked as (
+       select distinct on (id) *
+       from all_candidates
+       order by id, score desc nulls last
      )
      select * from ranked
      order by score desc nulls last, id

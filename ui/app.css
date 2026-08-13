@@ -1,0 +1,373 @@
+html,
+body {
+  min-height: 100%;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.app-shell {
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+
+.app-header {
+  background: var(--surface);
+  border-bottom: var(--border) solid var(--rule);
+}
+
+.app-header__row {
+  display: flex;
+  align-items: center;
+  min-height: var(--x-control-height);
+  gap: var(--space-5);
+}
+
+.brand {
+  color: var(--fg);
+  font-weight: var(--weight-heading);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand:hover {
+  color: var(--fg);
+}
+
+.app-nav {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  gap: var(--space-1);
+}
+
+.app-nav a {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: var(--space-3);
+  color: var(--fg-soft);
+  text-decoration: none;
+  border-bottom: var(--border) solid var(--surface);
+}
+
+.app-nav a[aria-current="page"] {
+  color: var(--accent-strong);
+  background: var(--accent-tint);
+  border-bottom-color: var(--accent);
+}
+
+.theme-button {
+  margin-left: auto;
+  min-height: var(--x-row-height);
+  padding-inline: var(--space-3);
+  color: var(--fg);
+  background: var(--bg);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.page {
+  padding-block: var(--space-5) var(--space-8);
+}
+
+.page-intro {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.page-intro h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.page-intro p {
+  margin: 0;
+  color: var(--fg-soft);
+}
+
+.page-intro .btn {
+  min-height: var(--x-control-height);
+  margin-left: auto;
+  padding-inline: var(--space-4);
+}
+
+.search-panel {
+  background: var(--surface);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius);
+  margin-bottom: var(--space-4);
+}
+
+.search-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: var(--border) solid var(--rule);
+}
+
+.search-form .field__input,
+.search-form .btn {
+  min-height: var(--x-control-height);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-3);
+}
+
+.filter-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filter-group legend {
+  float: left;
+  padding: 0;
+  color: var(--fg-soft);
+  font-size: var(--text-sm);
+}
+
+.filter-chip {
+  min-height: var(--x-row-height);
+  padding-inline: var(--space-3);
+  color: var(--fg);
+  background: var(--bg);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-chip);
+  cursor: pointer;
+}
+
+.filter-chip[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.result-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--x-row-height);
+  padding-inline: var(--space-3);
+  color: var(--fg-soft);
+  border-bottom: var(--border) solid var(--rule);
+}
+
+.result-bar__count {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-feature-settings: var(--num-feat);
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-list {
+  background: var(--surface);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius);
+}
+
+/* One listing per row. Column labels are in <thead> once; the pack's whole
+   argument is that a repeated label is a row someone cannot see. */
+.catalog-table th[scope="row"] {
+  border-bottom-color: var(--rule-soft);
+  color: var(--fg);
+  font-family: var(--sans);
+  font-size: var(--text-sm);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.catalog-table td,
+.catalog-table th[scope="row"] {
+  max-width: none;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.catalog-table td:not(.num) {
+  color: var(--fg-soft);
+}
+
+.listing-name {
+  display: block;
+  color: var(--fg);
+  font-weight: var(--weight-heading);
+}
+
+.listing-sub {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+  min-width: 0;
+}
+
+.listing-resource {
+  min-width: 0;
+  max-width: var(--x-cell-min);
+  overflow: hidden;
+  color: var(--fg-soft);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listing-note {
+  min-width: 0;
+  max-width: var(--x-cell-min);
+  overflow: hidden;
+  color: var(--fg-soft);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-link {
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+}
+
+.tx-link:hover {
+  color: var(--fg);
+}
+
+.state-panel {
+  padding: var(--space-6) var(--space-4);
+  color: var(--fg-soft);
+  text-align: center;
+}
+
+.state-panel strong {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--fg);
+}
+
+.error-panel {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.summary-grid,
+.network-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--x-cell-min)), 1fr));
+  gap: var(--gap);
+  margin-bottom: var(--space-4);
+}
+
+.summary-card,
+.network-card,
+.metrics-card {
+  background: var(--surface);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+
+.summary-card__label {
+  color: var(--fg-soft);
+  font-size: var(--text-sm);
+}
+
+.summary-card__value {
+  margin-top: var(--space-1);
+  font-family: var(--mono);
+  font-feature-settings: var(--num-feat);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.network-card h2,
+.metrics-card h2 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border) solid var(--rule);
+}
+
+/* One row per reading: dt and dd are siblings, so a 3-column track would wrap
+   the six children into two rows and pair every label with the wrong value. */
+.health-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0;
+}
+
+.health-grid dt {
+  color: var(--fg-soft);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+}
+
+.health-grid dd {
+  margin: 0;
+  text-align: right;
+}
+
+.section-label {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--fg-soft);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+}
+
+.metrics-card {
+  margin-top: var(--space-4);
+}
+
+.metrics-card .table-scroll {
+  margin-top: var(--space-2);
+}
+
+.table td,
+.table th {
+  max-width: var(--x-cell-min);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table a {
+  color: var(--fg);
+}
+
+.status-message {
+  margin: var(--space-3) 0 0;
+  color: var(--fg-soft);
+}
+
+.status--ok {
+  color: var(--fg);
+}
+
+.status-message[role="alert"] {
+  color: var(--danger);
+}

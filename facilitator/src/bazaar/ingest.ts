@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from "pg";
 
 import { canonicalPayloadHash } from "../idempotency.js";
 import { sanitizeResourceMetadata } from "./soft-drop.js";
-import { createBazaarStore, type ListingInput, type Queryable } from "./store.js";
+import { createBazaarStore, type ListingInput, type ListingRow, type Queryable } from "./store.js";
 import type { BazaarInfo, CatalogOutcome, JsonObject } from "./types.js";
 import { resolveLocalJsonPointer, validateBazaarExtension } from "./validate.js";
 
@@ -258,7 +258,10 @@ export async function catalogOnSettle(
   payload: unknown,
   requirements: unknown,
   settleTx: string,
-  options: Readonly<{ budgetMs?: number }> = {},
+  options: Readonly<{
+    budgetMs?: number;
+    onListing?: (listing: ListingRow) => Promise<void> | void;
+  }> = {},
 ): Promise<CatalogOutcome | undefined> {
   const validation = validateBazaarExtension(payload);
   if (!validation) return undefined;
@@ -284,12 +287,19 @@ export async function catalogOnSettle(
   if (!isRecord(payload) || !isRecord(requirements)) return { status: "processing" };
   const input = listingInput(payload, requirements, settleTx);
   if (!input) return { status: "processing" };
-  return await withinBudget(
+  let listing: ListingRow | undefined;
+  const stored = await withinBudget(
     (signal) => transaction(pool as CatalogPool, budgetMs, signal, async (client) => {
-      await createBazaarStore(client).upsert(input);
+      listing = (await createBazaarStore(client).upsert(input)).listing;
     }),
     budgetMs,
-  )
-    ? { status: "success" }
-    : { status: "processing" };
+  );
+  if (!stored) return { status: "processing" };
+  if (listing && options.onListing) {
+    const committedListing = listing;
+    void Promise.resolve().then(() => options.onListing!(committedListing)).catch(() => {
+      console.error(JSON.stringify({ event: "bazaar_embedding_index_failed" }));
+    });
+  }
+  return { status: "success" };
 }

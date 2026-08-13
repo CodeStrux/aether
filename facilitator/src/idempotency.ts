@@ -407,7 +407,12 @@ export class SettlementStore {
     try {
       const claim = await this.#claim(authKey, payloadHash, network);
       if (claim.state === "owner") {
-        return this.#executeOwner(
+        // `return await`, not `return`. A bare `return promise` inside `try`
+        // completes the try block immediately, so `finally` would drop local
+        // ownership the instant execution *starts* rather than when it ends —
+        // defeating both #active guards in sweepStale() and letting this
+        // process sweep a submission it is still making.
+        return await this.#executeOwner(
           authKey,
           network,
           execute,
@@ -415,7 +420,7 @@ export class SettlementStore {
           claim.approvalTransaction,
         );
       }
-      return this.#waitForOutcome(authKey);
+      return await this.#waitForOutcome(authKey);
     } finally {
       this.#active.delete(authKey);
     }

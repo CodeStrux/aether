@@ -1,0 +1,15 @@
+{"query":"will it rain tomorrow","class":"capability-holdout","judgments":{"stellar:testnet|https://weatherwise.example/forecast||GWEATHERWISE0000000000000000000000000000000000000000000":3}}
+{"query":"seven day outlook for a city","class":"capability-holdout","judgments":{"stellar:testnet|https://weatherwise.example/forecast||GWEATHERWISE0000000000000000000000000000000000000000000":3}}
+{"query":"how many euros is a dollar today","class":"capability-holdout","judgments":{"stellar:testnet|https://convert.example/currency||GFX000000000000000000000000000000000000000000000000000001":3}}
+{"query":"batch convert a list of street addresses to lat long","class":"capability-holdout","judgments":{"stellar:testnet|https://geocoder-pro.example/lookup||GGEO00000000000000000000000000000000000000000000000000002":3}}
+{"query":"look up a company on the open web","class":"capability-holdout","judgments":{"stellar:testnet|https://search-beacon.example/web||GSEARCH00000000000000000000000000000000000000000000000001":3}}
+{"query":"when does the next train leave my stop","class":"capability-holdout","judgments":{"stellar:testnet|https://transit.example/arrivals||GTRANSIT0000000000000000000000000000000000000000000000001":3}}
+{"query":"is the smog bad today","class":"capability-holdout","judgments":{"stellar:testnet|https://air.example/quality||GAIR000000000000000000000000000000000000000000000000000001":3}}
+{"query":"what time is it in Tokyo","class":"capability-holdout","judgments":{"stellar:testnet|https://time.example/zone||GTIME00000000000000000000000000000000000000000000000000001":3}}
+{"query":"I want to check the ethereum price in dollars","class":"task-phrasing-holdout","judgments":{"stellar:testnet|https://crypto.example/ticker||GCRYPTO00000000000000000000000000000000000000000000000001":3}}
+{"query":"help me get this morning's business news","class":"task-phrasing-holdout","judgments":{"stellar:testnet|https://news.example/headlines||GNEWS00000000000000000000000000000000000000000000000000001":3}}
+{"query":"I'm trying to snap gps points to roads","class":"task-phrasing-holdout","judgments":{"stellar:testnet|https://maps.example/match||GMAPS00000000000000000000000000000000000000000000000000001":3}}
+{"query":"I want a model to answer using my own text","class":"task-phrasing-holdout","judgments":{"stellar:testnet|https://answer.example/llm||GLLM000000000000000000000000000000000000000000000000000001":3}}
+{"query":"I need to price an invoice in another currency","class":"task-phrasing-holdout","judgments":{"stellar:testnet|https://convert.example/currency||GFX000000000000000000000000000000000000000000000000000001":3}}
+{"query":"I need bus arrival times for a route","class":"task-phrasing-holdout","judgments":{"stellar:testnet|https://transit.example/arrivals||GTRANSIT0000000000000000000000000000000000000000000000001":3}}
+{"query":"I need to find recent documents about a competitor","class":"task-phrasing-holdout","judgments":{"stellar:testnet|https://search-beacon.example/web||GSEARCH00000000000000000000000000000000000000000000000001":3}}

@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { PaymentPayloadV2Schema, PaymentRequirementsV2Schema } from "@x402/core/schemas";
+import { serveStatic } from "@hono/node-server/serve-static";
 
 import {
   InvalidDiscoveryCursorError,
@@ -88,6 +89,8 @@ export interface AppDependencies {
   settlementStore?: AppSettlementStore;
   replayKey?: (payload: unknown) => string;
   catalog?: BazaarCatalog;
+  /** Trusted local directory containing the committed, allowlisted static UI. */
+  uiDirectory?: string;
 }
 
 type PaymentRequest = Readonly<{
@@ -374,6 +377,46 @@ export function createApp(deps: AppDependencies) {
   for (const engine of deps.engines ?? []) {
     if (engines.has(engine.network)) throw new Error(`duplicate engine for ${engine.network}`);
     engines.set(engine.network, engine);
+  }
+
+  if (deps.uiDirectory) {
+    const files: ReadonlyArray<readonly [string, string]> = [
+      ["/", "index.html"],
+      ["/index.html", "index.html"],
+      ["/status", "status.html"],
+      ["/status.html", "status.html"],
+      ["/tokens.css", "tokens.css"],
+      ["/base.css", "base.css"],
+      ["/components.css", "components.css"],
+      ["/app.css", "app.css"],
+      ["/catalog.js", "catalog.js"],
+      ["/status.js", "status.js"],
+      ["/metrics-history.json", "metrics-history.json"],
+    ];
+    const contentSecurityPolicy = [
+      "default-src 'self'",
+      "script-src 'self' 'sha256-2diVaBSzqAaQhZQIbXvMNMpnho9uIiBBhH/CNIjvoj0='",
+      "style-src 'self'",
+      "connect-src 'self'",
+      "img-src 'self' data:",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join("; ");
+    for (const [route, file] of files) {
+      const staticFile = serveStatic({ root: deps.uiDirectory, path: file });
+      app.get(route, (context, next) => {
+        context.header("X-Content-Type-Options", "nosniff");
+        context.header("Referrer-Policy", "no-referrer");
+        context.header("Content-Security-Policy", contentSecurityPolicy);
+        context.header(
+          "Cache-Control",
+          file.endsWith(".html") ? "no-cache" : "public, max-age=300",
+        );
+        return staticFile(context, next);
+      });
+    }
   }
 
   app.get("/supported", (context) => {

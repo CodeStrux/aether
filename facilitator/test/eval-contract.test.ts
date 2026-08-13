@@ -58,10 +58,13 @@ describe("Bazaar evaluation corpus contract", () => {
 
     const baseline = JSON.parse(baselineSource) as {
       metrics?: { ndcgAt10?: unknown; queries?: unknown };
+      byClass?: Record<string, { ndcgAt10?: unknown }>;
       status?: unknown;
     };
     expect(baseline.status).toBeUndefined();
     expect(baseline.metrics?.ndcgAt10).toEqual(expect.any(Number));
     expect(baseline.metrics?.queries).toBe(60);
+    expect(Number(baseline.byClass?.capability?.ndcgAt10)).toBeGreaterThanOrEqual(0.5);
+    expect(Number(baseline.byClass?.["task-phrasing"]?.ndcgAt10)).toBeGreaterThanOrEqual(0.5);
   });
 });

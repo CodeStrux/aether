@@ -21,6 +21,8 @@ COPY facilitator/src ./src
 COPY facilitator/migrations ./migrations
 RUN ./node_modules/.bin/tsc && npm prune --omit=dev
 
+COPY ui /app/ui
+
 USER node
 EXPOSE 8402
 CMD ["node", "dist/main.js"]

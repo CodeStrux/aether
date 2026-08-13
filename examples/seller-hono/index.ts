@@ -1,8 +1,10 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
-import { declareDiscovery } from "./discovery.ts";
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
+import * as kit from "x402-stellar-kit";
+import * as honoAdapter from "x402-stellar-kit/server/hono";
+import { declareDiscovery, withDiscovery } from "x402-stellar-seller-kit";
 
 type SellerConfig = Readonly<{
   baseUrl?: string;
@@ -18,29 +20,6 @@ type Seller = Readonly<{
   extensionResponses(): Readonly<{ verify?: string; settle?: string }>;
   close(): Promise<void>;
 }>;
-
-const sellerDirectory = dirname(fileURLToPath(import.meta.url));
-const facilitatorDirectory = resolve(sellerDirectory, "..", "..", "facilitator");
-
-/** Load runtime dependencies from facilitator/node_modules, the documented install root. */
-const importInstalled = async (specifier: string): Promise<any> => {
-  const parts = specifier.split("/");
-  const packageName = specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
-  const subpath = specifier.slice(packageName.length);
-  const packageDirectory = resolve(facilitatorDirectory, "node_modules", packageName);
-  const metadata = JSON.parse(readFileSync(resolve(packageDirectory, "package.json"), "utf8")) as any;
-  const exportKey = subpath === "" ? "." : `.${subpath}`;
-  const entry = metadata.exports?.[exportKey];
-  const target = typeof entry === "string" ? entry : entry?.import?.default ?? entry?.import;
-  if (typeof target !== "string" || !target.startsWith("./")) {
-    throw new Error(`Cannot safely load ${specifier} from facilitator/node_modules`);
-  }
-  const modulePath = resolve(packageDirectory, target);
-  if (!modulePath.startsWith(`${packageDirectory}${sep}`)) {
-    throw new Error(`Resolved ${specifier} escaped facilitator/node_modules`);
-  }
-  return import(pathToFileURL(modulePath).href);
-};
 
 const required = (value: string | undefined, variable: string): string => {
   if (!value) throw new Error(`${variable} is required`);
@@ -65,29 +44,28 @@ const quote = (from: string, to: string): Readonly<{ rate: string; amount: strin
   return { rate, amount: rate };
 };
 
-const discovery = declareDiscovery({
+const discoveryFor = (from: string, to: string) => declareDiscovery({
   method: "GET",
   query: {
-    from: { description: "ISO 4217 currency code to convert from.", example: "USD" },
-    to: { description: "ISO 4217 currency code to convert to.", example: "CRC" },
+    from: {
+      description: "ISO 4217 currency code to convert from.",
+      example: from.toUpperCase(),
+    },
+    to: {
+      description: "ISO 4217 currency code to convert to.",
+      example: to.toUpperCase(),
+    },
   },
   output: {
     type: "json",
-    example: { from: "USD", to: "CRC", rate: "512.34", amount: "512.34" },
-  },
-});
-
-const discoveryFor = (from: string, to: string) => ({
-  bazaar: {
-    ...discovery.bazaar,
-    info: {
-      ...discovery.bazaar.info,
-      input: {
-        ...discovery.bazaar.info.input,
-        queryParams: { from: from.toUpperCase(), to: to.toUpperCase() },
-      },
+    format: "application/json",
+    example: {
+      from: from.toUpperCase(),
+      to: to.toUpperCase(),
+      ...quote(from, to),
     },
   },
+  routeTemplate: "/convert",
 });
 
 const extensionResponsesHeader = "EXTENSION-RESPONSES";
@@ -98,14 +76,8 @@ const extensionResponsesHeader = "EXTENSION-RESPONSES";
  * to the encoded PAYMENT-REQUIRED value and leaves every payment field intact.
  */
 export const startSeller = async (config: SellerConfig = {}): Promise<Seller> => {
-  const [honoModule, nodeServer, kit, honoAdapter] = await Promise.all([
-    importInstalled("hono"),
-    importInstalled("@hono/node-server"),
-    importInstalled("x402-stellar-kit"),
-    importInstalled("x402-stellar-kit/server/hono"),
-  ]);
   const baseUrl = resolveBaseUrl(config);
-  const app = new honoModule.Hono();
+  const app = new Hono();
   const facilitatorExtensionResponses: { verify?: string; settle?: string } = {};
   const captureFacilitatorResponse: typeof fetch = async (input, init) => {
     const response = await fetch(input, init);
@@ -129,20 +101,26 @@ export const startSeller = async (config: SellerConfig = {}): Promise<Seller> =>
   const price = config.price ?? process.env.SELLER_PRICE ?? "0.0001";
   const payTo = config.payTo ?? required(process.env.SELLER_PAY_TO, "SELLER_PAY_TO");
   const asset = config.asset ?? required(process.env.SELLER_ASSET, "SELLER_ASSET");
-  const paymentFor = (resourceUrl: string) => honoAdapter.x402Hono({
-    price,
-    payTo,
-    asset,
-    network: kit.NETWORKS.testnet.caip2,
-    facilitator,
-    resource: {
-      url: resourceUrl,
-      description: "Deterministic foreign-exchange quote API.",
-      mimeType: "application/json",
-      serviceName: "Deterministic FX",
-      tags: ["fx", "currency", "quote"],
-    },
-  });
+  const paymentFor = (resourceUrl: string, from: string, to: string) => {
+    const requirements = withDiscovery({
+      price,
+      payTo,
+      asset,
+      network: kit.NETWORKS.testnet.caip2,
+      facilitator,
+      resource: {
+        url: resourceUrl,
+        description: "Deterministic foreign-exchange quote API.",
+        mimeType: "application/json",
+        serviceName: "Deterministic FX",
+        tags: ["fx", "currency", "quote"],
+      },
+    }, discoveryFor(from, to));
+    return {
+      middleware: honoAdapter.x402Hono(requirements),
+      extensions: requirements.extensions,
+    };
+  };
 
   app.get("/health", (context: any) => context.json({ ok: true }));
   app.get("/convert", async (context: any, next: () => Promise<void>) => {
@@ -157,8 +135,8 @@ export const startSeller = async (config: SellerConfig = {}): Promise<Seller> =>
       delete facilitatorExtensionResponses.verify;
       delete facilitatorExtensionResponses.settle;
     }
-    const payment = paymentFor(resourceUrl);
-    const response = await payment(context, next);
+    const payment = paymentFor(resourceUrl, from, to);
+    const response = await payment.middleware(context, next);
     const encoded = response?.status === 402
       ? response.headers.get(kit.HEADERS.paymentRequired)
       : null;
@@ -172,7 +150,7 @@ export const startSeller = async (config: SellerConfig = {}): Promise<Seller> =>
     const challenge = kit.decodePaymentRequired(encoded);
     const rewritten = kit.encodePaymentRequired({
       ...challenge,
-      extensions: { ...(challenge.extensions ?? {}), ...discoveryFor(from, to) },
+      extensions: { ...(challenge.extensions ?? {}), ...payment.extensions },
     });
     const headers = new Headers(response.headers);
     headers.set(kit.HEADERS.paymentRequired, rewritten);
@@ -185,7 +163,7 @@ export const startSeller = async (config: SellerConfig = {}): Promise<Seller> =>
   });
 
   const port = Number(new URL(baseUrl).port || 80);
-  const server = nodeServer.serve({ fetch: app.fetch, hostname: "127.0.0.1", port });
+  const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port });
   return {
     url: baseUrl,
     extensionResponses: () => Object.freeze({ ...facilitatorExtensionResponses }),

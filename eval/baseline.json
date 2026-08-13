@@ -1,20 +1,20 @@
 {
   "version": 1,
   "gitSha": "nogit",
-  "generatedAt": "2026-08-12T07:06:44.066Z",
+  "generatedAt": "2026-08-12T21:06:41.009Z",
   "metrics": {
-    "ndcgAt10": 0.6055637947952194,
-    "mrrAt10": 0.5916666666666667,
-    "recallAt50": 0.6416666666666667,
-    "zeroResultRate": 0.3333333333333333,
+    "ndcgAt10": 0.8794084040964426,
+    "mrrAt10": 0.8625,
+    "recallAt50": 0.9583333333333334,
+    "zeroResultRate": 0.016666666666666666,
     "queries": 60
   },
   "byClass": {
     "capability": {
-      "ndcgAt10": 0,
-      "mrrAt10": 0,
-      "recallAt50": 0,
-      "zeroResultRate": 0.9,
+      "ndcgAt10": 0.8,
+      "mrrAt10": 0.8,
+      "recallAt50": 0.9,
+      "zeroResultRate": 0,
       "queries": 10
     },
     "exact-name": {
@@ -46,10 +46,10 @@
       "queries": 10
     },
     "task-phrasing": {
-      "ndcgAt10": 0,
-      "mrrAt10": 0,
-      "recallAt50": 0,
-      "zeroResultRate": 1,
+      "ndcgAt10": 0.8430676558073393,
+      "mrrAt10": 0.825,
+      "recallAt50": 1,
+      "zeroResultRate": 0,
       "queries": 10
     }
   }

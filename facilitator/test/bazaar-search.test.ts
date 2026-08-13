@@ -35,6 +35,51 @@ const row = (id: string, score: number): SearchCandidate => ({
 });
 
 describe("searchResources", () => {
+  it("builds a parameterized content-word OR fallback behind an empty-direct guard", async () => {
+    const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
+    const db = {
+      async query(sql: string, values?: readonly unknown[]) {
+        calls.push({ sql, values });
+        return /insert into search_log/i.test(sql)
+          ? { rowCount: 1, rows: [] }
+          : { rowCount: 0, rows: [] };
+      },
+    };
+
+    await searchResources(db as never, {
+      query: "I need to price a USD payment in colones",
+      limit: 20,
+    });
+
+    expect(calls[0].values?.[1]).toBe("price OR USD OR payment OR colones");
+    expect(calls[0].sql).toContain("fallback_query");
+    expect(calls[0].sql).toContain("not exists (select 1 from direct_candidates)");
+    expect(calls[0].sql).toContain("0.90 * (");
+  });
+
+  it("adds generalized expansion candidates below direct and fallback matches", async () => {
+    const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
+    const db = {
+      async query(sql: string, values?: readonly unknown[]) {
+        calls.push({ sql, values });
+        return /insert into search_log/i.test(sql)
+          ? { rowCount: 1, rows: [] }
+          : { rowCount: 0, rows: [] };
+      },
+    };
+
+    await searchResources(db as never, {
+      query: "what's 250 euros in yen?",
+      limit: 20,
+    });
+
+    expect(calls[0].values?.[2]).toContain("fx OR currency");
+    expect(calls[0].sql).toContain("expansion_query");
+    expect(calls[0].sql).toContain("expansion_candidates");
+    expect(calls[0].sql).toContain("0.80 * (");
+    expect(calls[0].sql.match(/not exists \(select 1 from direct_candidates\)/gu)).toHaveLength(2);
+  });
+
   it("uses the committed PostgreSQL lexical formula and logs every successful search", async () => {
     const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
     const db = {
