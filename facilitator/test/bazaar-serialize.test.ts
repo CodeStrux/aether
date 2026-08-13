@@ -41,6 +41,7 @@ describe("Bazaar discovery serialization", () => {
       x402Version: 2,
       accepts: [{ scheme: "exact", network: "stellar:testnet", payTo: "GSELLER" }],
       lastUpdated: 1_786_538_096,
+      lastSettleTx: "a".repeat(64),
       description: "Current weather forecasts",
       mimeType: "application/json",
       serviceName: "Weather Atlas",

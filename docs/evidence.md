@@ -20,3 +20,4 @@ Unblock: fund client `GB6XY65YTAJM3TTIUFLMAFZ2ZVQSDASCCW2XSI3CLAMVK4WZGQVIBTMN` 
 testnet USDC (faucet.circle.com directly, or via the treasury + `e2e/fund-client.ts`), then
 re-run `e2e/run-testnet.sh`.
 2026-08-12 | stellar:testnet | exact | settled `1eeced91871c62ad85c356da2e509876b0d800879929f0bc09c57bc9d15194ed` | `bazaar-local-flow`
+2026-08-12 | stellar:testnet | exact | settled `3609ba784eb7843bec1223dff21ef60be8cdd75909e7b97c6d488d26e165753b` | `mcp-flow`

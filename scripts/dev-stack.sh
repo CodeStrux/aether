@@ -52,6 +52,21 @@ wait_for_facilitator() {
   die "facilitator did not become healthy within 60 seconds"
 }
 
+wait_for_mcp() {
+  local health
+  say "waiting for hosted MCP discovery server"
+  for _ in $(seq 1 60); do
+    if health="$(curl -fsS http://127.0.0.1:8403/health 2>/dev/null)" &&
+      printf '%s' "$health" | grep -q '"status":"ok"'; then
+      say "mcp health: $health"
+      return 0
+    fi
+    sleep 1
+  done
+  "$COMPOSE" logs --no-color mcp >&2 || true
+  die "MCP server did not become healthy within 60 seconds"
+}
+
 case "${1:-up}" in
   up)
     command -v npm >/dev/null 2>&1 || die "npm is required"
@@ -77,7 +92,8 @@ case "${1:-up}" in
         npm run --silent migrate
     )
     wait_for_facilitator
-    say "stack is up: facilitator http://127.0.0.1:8402"
+    wait_for_mcp
+    say "stack is up: facilitator http://127.0.0.1:8402; MCP http://127.0.0.1:8403/mcp"
     ;;
   down)
     say "stopping local services and removing local data"

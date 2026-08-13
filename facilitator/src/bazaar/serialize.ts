@@ -17,6 +17,9 @@ export function serializeListing(listing: ListingRow) {
     x402Version: 2,
     accepts: listing.accepts,
     lastUpdated: Math.floor(listing.lastSeenAt.getTime() / 1_000),
+    // f03's named exception to f02-output-read-only: the public on-ledger
+    // settlement anchor is the Bazaar's anti-spoof evidence.
+    lastSettleTx: listing.lastSettleTx,
     ...metadata,
     metadata,
     extensions: {

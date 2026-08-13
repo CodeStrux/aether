@@ -41,3 +41,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  mcp:
+    build: ./mcp
+    container_name: x402f-mcp
+    ports:
+      - "127.0.0.1:8403:8403"
+    environment:
+      MCP_TRANSPORT: http
+      MCP_HTTP_PORT: 8403
+      MCP_HTTP_HOST: 0.0.0.0
+      MCP_PUBLIC_BASE_URL: http://127.0.0.1:8403
+      BAZAAR_BASE_URL: http://facilitator:8402
+      BAZAAR_INSECURE_HTTP_HOSTS: facilitator
+    depends_on:
+      facilitator:
+        condition: service_started

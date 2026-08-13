@@ -160,6 +160,35 @@ retention/deletion policy appropriate to the deployment. A search-log write
 failure returns the ranked page with `partialResults:true` rather than turning
 discovery into a misleading outage.
 
+## MCP payer trust boundary
+
+Hosted MCP creates no signer or payer context and registers only the two
+discovery tools. Local stdio treats the facilitator response as hostile even
+though this repository's facilitator sanitizes it: the request adapter resolves
+and scans every active local schema reference before Ajv compilation, rejects
+the same native-regex and superlinear subset described above, validates caller
+input, and fixes one URL for the entire payment attempt. Discovery text,
+schemas, MCP connection data, and paid bodies are labeled untrusted remote
+data.
+
+The kit's origin, payee, and asset allowlists are deliberately disabled for
+open discovery, so fixed per-payment, rolling-window, timeout, and auto-approve
+caps are the financial boundary. Network egress is independent of that policy:
+public resources require HTTPS, all A/AAAA results must be globally routable,
+and the vetted results are supplied directly to the socket lookup with a
+post-connect peer-address check and redirects disabled. Exact private-host
+exceptions come only from operator environment configuration and exist for
+local PLAY; listing data cannot create one. This prevents catalog URL SSRF and
+DNS-rebinding into loopback, RFC1918, link-local metadata, mapped, multicast,
+or other special-use targets.
+
+An unsigned quote uses GET/HEAD semantics and substitutes a bodyless HEAD for
+a declared mutating method. `bazaar_call` is the explicit state-changing and
+spending boundary: its probe and paid retry use the listing's validated method
+and body against the same byte-identical URL. Once a signature may have left
+the process, any uncertain outcome is an `isError:true` indeterminate result
+with `intentHash`; the debit remains reserved and agents must never retry it.
+
 ## Denial of service
 
 `/verify` can consume RPC capacity and `/settle` can consume transaction fees.
