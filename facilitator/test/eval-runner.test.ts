@@ -89,4 +89,15 @@ describe("eval CLI", () => {
     expect(source).not.toContain("query\"");
     expect(source).not.toContain("judgments");
   });
+
+  it("keeps two rerank gates as two rows rather than one overwriting the other", async () => {
+    const directory = await mkdtemp(resolve(tmpdir(), "x402-eval-history-"));
+    const path = resolve(directory, "metrics-history.json");
+
+    await appendMetricsHistory(path, report, "queries", "openrouter:gate0");
+    await appendMetricsHistory(path, report, "queries", "openrouter:gate4");
+
+    const history = JSON.parse(await readFile(path, "utf8")) as Array<Record<string, unknown>>;
+    expect(history.map((entry) => entry.mode)).toEqual(["openrouter:gate0", "openrouter:gate4"]);
+  });
 });

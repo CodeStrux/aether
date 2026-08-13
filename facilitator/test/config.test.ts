@@ -47,6 +47,42 @@ describe("parseConfig", () => {
       apiKey: "openrouter-key",
       model: "vendor/embedding-model",
       timeoutMs: 1_200,
+      backfillTimeoutMs: 30_000,
+      minQueryWords: 4,
+    });
+  });
+
+  it("lets an operator disable the measured query-length gate explicitly", () => {
+    const config = parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      SEARCH_RERANK: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-key",
+      SEARCH_RERANK_MODEL: "vendor/embedding-model",
+      SEARCH_RERANK_MIN_QUERY_WORDS: "0",
+    });
+
+    expect(config.searchRerank).toMatchObject({ minQueryWords: 0 });
+  });
+
+  it("gives the cold bulk backfill its own deadline, far above the per-request budget", () => {
+    const config = parseConfig({
+      DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
+      STELLAR_TESTNET_CHANNEL_SECRETS: secret,
+      SEARCH_RERANK: "openrouter",
+      OPENROUTER_API_KEY: "openrouter-key",
+      SEARCH_RERANK_MODEL: "vendor/embedding-model",
+      SEARCH_RERANK_BACKFILL_TIMEOUT_MS: "120000",
+      SEARCH_RERANK_MIN_QUERY_WORDS: "5",
+    });
+
+    expect(config.searchRerank).toEqual({
+      provider: "openrouter",
+      apiKey: "openrouter-key",
+      model: "vendor/embedding-model",
+      timeoutMs: 800,
+      backfillTimeoutMs: 120_000,
+      minQueryWords: 5,
     });
   });
 
@@ -54,7 +90,11 @@ describe("parseConfig", () => {
     ["OPENROUTER_API_KEY", undefined],
     ["SEARCH_RERANK_MODEL", undefined],
     ["SEARCH_RERANK_TIMEOUT_MS", "0"],
-  ])("rejects an invalid OpenRouter setting: %s", (variable, value) => {
+    ["SEARCH_RERANK_BACKFILL_TIMEOUT_MS", "0"],
+    ["SEARCH_RERANK_BACKFILL_TIMEOUT_MS", "300001"],
+    ["SEARCH_RERANK_MIN_QUERY_WORDS", "-1"],
+    ["SEARCH_RERANK_MIN_QUERY_WORDS", "65"],
+  ])("rejects an invalid OpenRouter setting: %s=%s", (variable, value) => {
     const env: Record<string, string | undefined> = {
       DATABASE_URL: "postgres://facilitator:password@localhost/facilitator",
       STELLAR_TESTNET_CHANNEL_SECRETS: secret,

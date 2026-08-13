@@ -34,6 +34,8 @@ export type SearchRerankConfig =
     apiKey: string;
     model: string;
     timeoutMs: number;
+    backfillTimeoutMs: number;
+    minQueryWords: number;
   }>;
 
 export class ConfigError extends Error {
@@ -172,6 +174,18 @@ export function parseSearchRerankConfig(
       numberVariable(800, 1, 30_000),
       env.SEARCH_RERANK_TIMEOUT_MS,
       "SEARCH_RERANK_TIMEOUT_MS",
+    ),
+    backfillTimeoutMs: parseVariable(
+      numberVariable(30_000, 1, 300_000),
+      env.SEARCH_RERANK_BACKFILL_TIMEOUT_MS,
+      "SEARCH_RERANK_BACKFILL_TIMEOUT_MS",
+    ),
+    // 4 is measured, not assumed: below it the lexical signal is sharp and semantic
+    // similarity promotes generic listings over the specific named one. See eval/README.md.
+    minQueryWords: parseVariable(
+      numberVariable(4, 0, 64),
+      env.SEARCH_RERANK_MIN_QUERY_WORDS,
+      "SEARCH_RERANK_MIN_QUERY_WORDS",
     ),
   });
 }

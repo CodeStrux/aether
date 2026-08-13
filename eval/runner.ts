@@ -139,11 +139,18 @@ export function assertBaseline(report: EvalReport, baseline: Partial<EvalReport>
   }
 }
 
+/**
+ * How a run was retrieved: `lexical`, or `openrouter:gate<N>` naming the query-length gate
+ * that produced it. The gate belongs in the label for the same reason the query set does —
+ * two thresholds over one corpus are two different numbers, not one row measured twice.
+ */
+export type EvalMode = "lexical" | `openrouter:gate${number}`;
+
 export async function appendMetricsHistory(
   path: string,
   report: EvalReport,
   querySet: string,
-  mode: "lexical" | "openrouter",
+  mode: EvalMode,
 ): Promise<void> {
   let existing: unknown = [];
   try {

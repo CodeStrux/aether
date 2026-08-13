@@ -29,8 +29,8 @@ const STOP_WORDS = new Set([
   "or", "please", "that", "the", "this", "to", "want", "with", "would",
 ]);
 
-/** Build a bounded websearch OR expression without carrying query operators into SQL. */
-export function contentWordOrQuery(query: string): string {
+/** The bounded, de-duplicated, stop-word-free words a query actually searches on. */
+export function contentWords(query: string): string[] {
   const words: string[] = [];
   const seen = new Set<string>();
   for (const match of query.matchAll(CONTENT_WORD)) {
@@ -41,7 +41,12 @@ export function contentWordOrQuery(query: string): string {
     words.push(word);
     if (words.length === MAX_CONTENT_WORDS) break;
   }
-  return words.join(" OR ");
+  return words;
+}
+
+/** Build a bounded websearch OR expression without carrying query operators into SQL. */
+export function contentWordOrQuery(query: string): string {
+  return contentWords(query).join(" OR ");
 }
 
 export type SearchCandidate = ListingRow & Readonly<{ score: number }>;

@@ -4,8 +4,10 @@
 
 The lexical-only change lifts the two measured gaps past the acceptance floor while
 preserving every previously non-zero class. Optional embedding reranking has now been
-measured with a real key — see "Embedding rerank, measured" below. It does not pay for
-itself on this corpus, which is why it stays off by default.
+measured with a real key — see "Embedding rerank, measured" below. Applied to every query it
+is net negative; applied only to queries of four content words or more it improves both the
+labelled and the held-out set with no class regressing. It still ships **off** by default,
+because it needs an operator's API key and sends user queries to a third party.
 
 | Class | f02 nDCG@10 | f05 lexical nDCG@10 | Relative change |
 | --- | ---: | ---: | ---: |
@@ -95,7 +97,7 @@ Run with a real operator-owned OpenRouter key against
 | capability-holdout | 0.8289 | 0.7500 | −9.5% |
 | task-phrasing-holdout | 0.8571 | 1.0000 | +16.7% |
 
-**Rerank is net negative on the labelled set and roughly a wash overall.** The one
+**Ungated, rerank is net negative on the labelled set and roughly a wash overall.** The one
 consistent signal across both sets is that terse capability fragments get *worse*
 (−10.9% / −9.5%): where the lexical signal is sharp, semantic similarity pulls the twelve
 near-identical generic listings up past the specific named one. Longer natural-language
@@ -103,17 +105,68 @@ phrasings are where it earns anything (held-out task-phrasing reaches 1.0000).
 Recall@50 is unchanged by construction — reranking reorders the lexical candidate set, it
 cannot recall anything the lexical pass missed.
 
-Read this as one model against one corpus, not a verdict on semantic search: the fixture's
-120 generated listings share near-identical descriptions by design, which is close to the
-worst case for embeddings. It is enough to justify the shipped default. **Off unless an
-operator turns it on, and now for a measured reason rather than an assumed one.**
+### The query-length gate, measured (2026-08-12)
 
-One wart found while measuring: `SEARCH_RERANK_TIMEOUT_MS` is a per-request latency budget,
-but it is also applied to the cold bulk backfill in `indexMany`. At the production default
-of 800ms a first run over 152 documents raises `SearchRerankTimeoutError` and the runner
-correctly refuses to write a report. The numbers above used 30000ms for the backfill. In
-production, documents are embedded one at a time as listings are cataloged, so the default
-is not wrong there — but the two deadlines should be separate settings.
+That split — terse loses, long-form wins — is a threshold, so it was measured as one.
+`SEARCH_RERANK_MIN_QUERY_WORDS` skips reranking any query with fewer content words than the
+threshold (same tokenizer and stop-word list the lexical fallback uses, `contentWords()`), and
+makes **no provider request at all** for a skipped query. Grid `{0, 4, 5, 6, 8}` was fixed
+before running; 2 and 3 were added afterwards as a robustness probe and are labelled as such.
+
+| Gate | Labelled overall | Δ vs lexical | Held-out overall | Δ vs lexical | Queries reranked |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| lexical (no rerank) | 0.8794 | — | 0.8421 | — | 0/60, 0/15 |
+| 0 (rerank all) | 0.8556 | −2.7% | 0.8667 | +2.9% | 60/60, 15/15 |
+| 2 *(post-hoc)* | 0.8556 | −2.7% | 0.8667 | +2.9% | —, — |
+| 3 *(post-hoc)* | 0.8722 | −0.8% | 0.8667 | +2.9% | —, — |
+| **4** | **0.9066** | **+3.1%** | **1.0000** | **+18.8%** | **26/60, 12/15** |
+| 5 | 0.8794 | 0.0% | 0.8667 | +2.9% | 1/60, 7/15 |
+| 6 | 0.8794 | 0.0% | 0.8667 | +2.9% | 0/60, 3/15 |
+| 8 | 0.8794 | 0.0% | 0.8421 | 0.0% | 0/60, 0/15 |
+
+Per class at the chosen threshold of 4, against lexical: capability 0.8000 → **0.8631**,
+task-phrasing 0.8431 → **0.9062**, mcp-tool 0.7786 → **0.8155**, exact-name 1.0000 → 1.0000,
+misspelling 0.8917 → 0.8917, parameter-centric 0.9631 → 0.9631. **No class regresses.**
+Held-out: capability 0.8289 → **1.0000**, task-phrasing 0.8571 → **1.0000**.
+
+The threshold is chosen on the **labelled set alone**, where 4 is the only value that improves
+on lexical at all — 5, 6 and 8 reproduce lexical exactly because almost every labelled query is
+shorter than that, and 0, 2 and 3 are below it. The held-out set then acts as a check on that
+choice rather than as its selector, and it agrees. Both runs at 4 were repeated and reproduced
+to four decimal places.
+
+Two honest caveats. The held-out set was scored again here, so it has now informed a second
+decision and is no longer a clean pre-registered instrument; a future search change wanting
+that assurance needs a fresh set written before the work. And 4 is a peak, not a plateau — 3
+is worse than lexical and 5 is inert — so it is fitted to how terse this corpus's queries are,
+and any deployment whose users write longer queries should re-measure rather than inherit it.
+
+**So the shipped defaults change: `SEARCH_RERANK` stays `off`** — it needs an operator's API
+key and it sends user queries to a third party, which is their decision, not ours — **but when
+it is turned on it now defaults to `SEARCH_RERANK_MIN_QUERY_WORDS=4`,** because shipping `0`
+would ship the one configuration measured to be worse than no rerank at all. The gate also
+cuts provider spend by roughly half on this query mix.
+
+Read all of this as one model against one corpus, not a verdict on semantic search: the
+fixture's 120 generated listings share near-identical descriptions by design, which is close
+to the worst case for embeddings.
+
+### Two operational findings from the same runs
+
+`SEARCH_RERANK_TIMEOUT_MS` used to bound the cold bulk backfill in `indexMany` as well as the
+per-request path, so a first run over 152 documents died at the production default of 800ms.
+The deadlines are now separate: `SEARCH_RERANK_BACKFILL_TIMEOUT_MS` (default 30000) bounds a
+batch nobody is waiting on, and the backfill now completes with the per-request budget left at
+its production default.
+
+The per-request default itself is tight for a remote provider. Measured from this machine,
+a single-query embedding round-trip to OpenRouter runs 0.42–0.52s, so within 60 queries the
+tail crosses 800ms: a full rerank run at the default budget raises `SearchRerankTimeoutError`
+and the runner refuses to write a report. That is the guard working, but it means **800ms is
+a latency policy, not a working default for a distant provider** — measure the round-trip from
+the deployment before enabling rerank. The quality numbers above were taken with
+`SEARCH_RERANK_TIMEOUT_MS=8000` so that provider latency could not silently become a
+retrieval-quality result.
 
 This is the frozen lexical-retrieval evaluation corpus for Bazaar discovery. It contains
 152 deterministic listings and 60 hand-labeled queries. The runner always rebuilds only
@@ -146,9 +199,13 @@ To run the optional provider path after setting real operator-owned credentials:
 SEARCH_RERANK=openrouter \
 OPENROUTER_API_KEY="$OPENROUTER_API_KEY" \
 SEARCH_RERANK_MODEL="vendor/embedding-model" \
-SEARCH_RERANK_TIMEOUT_MS=800 \
+SEARCH_RERANK_TIMEOUT_MS=8000 \
+SEARCH_RERANK_MIN_QUERY_WORDS=4 \
 node --experimental-strip-types eval/run.ts --rerank
 ```
+
+The run prints its effective rerank settings and how many queries the gate left in lexical
+order, so a captured log says which configuration produced its numbers.
 
 This sends the public listing text and each evaluation query to OpenRouter. The runner
 backfills model/content-hash-scoped document embeddings before scoring and refuses to

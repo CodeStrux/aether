@@ -10,6 +10,9 @@ import {
 } from "../src/bazaar/embeddings.js";
 import type { SearchCandidate } from "../src/bazaar/search.js";
 
+const deadlines = (documentTimeoutMs: number, backfillTimeoutMs = documentTimeoutMs) =>
+  ({ documentTimeoutMs, backfillTimeoutMs });
+
 const candidate = (id: string, name: string, score: number): SearchCandidate => ({
   id,
   network: "stellar:testnet",
@@ -129,7 +132,7 @@ describe("embedding cache and reranker", () => {
         rows: [{ contentHash: embeddingContentHash(listing) }],
       })),
     };
-    const indexer = createEmbeddingIndexer(db as never, { embed }, "vendor/model", 50);
+    const indexer = createEmbeddingIndexer(db as never, { embed }, "vendor/model", deadlines(50));
 
     await indexer.index(listing);
 
@@ -149,7 +152,7 @@ describe("embedding cache and reranker", () => {
       },
     };
     const embed = vi.fn(async () => [[0.25, 0.75]]);
-    const indexer = createEmbeddingIndexer(db as never, { embed }, "vendor/model", 50);
+    const indexer = createEmbeddingIndexer(db as never, { embed }, "vendor/model", deadlines(50));
 
     await indexer.index(listing);
 
@@ -174,13 +177,51 @@ describe("embedding cache and reranker", () => {
     const embed = vi.fn(async (documents: readonly string[]) =>
       documents.map((_document, index) => [index, 1])
     );
-    const indexer = createEmbeddingIndexer(db as never, { embed }, "vendor/model", 50);
+    const indexer = createEmbeddingIndexer(db as never, { embed }, "vendor/model", deadlines(50));
 
     await indexer.indexMany(listings);
 
     expect(embed).toHaveBeenCalledOnce();
     expect(embed.mock.calls[0]?.[0]).toEqual(listings.map(embeddingDocument));
     expect(db.query).toHaveBeenCalledTimes(3);
+  });
+
+  it("bounds a cold bulk batch by the backfill deadline, not the per-request one", async () => {
+    const listings = [candidate("one", "Weather", 1), candidate("two", "Forecast", 0.9)];
+    const db = {
+      query: vi.fn(async (sql: string) => /select resource_id|select content_hash/iu.test(sql)
+        ? { rowCount: 0, rows: [] }
+        : { rowCount: 1, rows: [] }),
+    };
+    // Slower than a per-request budget would allow, faster than the backfill budget.
+    const embed = vi.fn(async (documents: readonly string[]) => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      return documents.map((_document, index) => [index, 1]);
+    });
+    const indexer = createEmbeddingIndexer(db as never, { embed }, "vendor/model", deadlines(5, 5_000));
+
+    await expect(indexer.indexMany(listings)).resolves.toBeUndefined();
+    expect(embed).toHaveBeenCalledOnce();
+
+    await expect(indexer.index(listings[0]!)).rejects.toBeInstanceOf(SearchRerankTimeoutError);
+  });
+
+  it("leaves a terse query in lexical order without calling the provider at all", async () => {
+    const listings = [candidate("one", "Weather", 1), candidate("two", "Forecast", 0.9)];
+    const db = { query: vi.fn() };
+    const embed = vi.fn();
+    const ranker = createEmbeddingRanker(
+      db as never,
+      { embed },
+      "vendor/model",
+      { timeoutMs: 50, minQueryWords: 5 },
+    );
+
+    // Four content words: "i want to" are stop words, so this is below the gate.
+    await expect(ranker.rank(listings, "i want to check smog levels nearby"))
+      .resolves.toEqual(listings);
+    expect(embed).not.toHaveBeenCalled();
+    expect(db.query).not.toHaveBeenCalled();
   });
 
   it("cosine-reranks only the lexical top 50 with stable missing-vector fallback", async () => {
@@ -198,7 +239,7 @@ describe("embedding cache and reranker", () => {
       db as never,
       { embed: vi.fn(async () => [[0, 1]]) },
       "vendor/model",
-      50,
+      { timeoutMs: 50 },
     );
 
     await expect(ranker.rank(listings, "rain tomorrow")).resolves.toEqual([
@@ -223,7 +264,7 @@ describe("embedding cache and reranker", () => {
       db as never,
       { embed: vi.fn(async () => [[Number.MAX_VALUE, Number.MAX_VALUE]]) },
       "vendor/model",
-      50,
+      { timeoutMs: 50 },
     );
 
     await expect(ranker.rank([irrelevant, relevant], "matching query"))
@@ -239,7 +280,7 @@ describe("embedding cache and reranker", () => {
         }),
       },
       "vendor/model",
-      5,
+      { timeoutMs: 5 },
     );
 
     await expect(ranker.rank([candidate("one", "Weather", 1)], "rain"))

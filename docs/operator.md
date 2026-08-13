@@ -56,7 +56,9 @@ scripts/dev-stack.sh down
 | `SEARCH_RERANK` | Default `off`. Set exactly `openrouter` to enable embedding ingest/query rerank. |
 | `OPENROUTER_API_KEY` | Required only for OpenRouter rerank; keep in the secret store. |
 | `SEARCH_RERANK_MODEL` | Required provider model identifier when rerank is enabled. |
-| `SEARCH_RERANK_TIMEOUT_MS` | Per embedding operation, 1–30000; default `800`. Timeout returns lexical order with `partialResults:true`. |
+| `SEARCH_RERANK_TIMEOUT_MS` | Per-request embedding budget (one search query, one newly cataloged listing), 1–30000; default `800`. Timeout returns lexical order with `partialResults:true`. |
+| `SEARCH_RERANK_BACKFILL_TIMEOUT_MS` | Per-batch budget for the cold bulk backfill of existing listings, 1–300000; default `30000`. Nobody waits on a backfill, so it is not held to the per-request deadline. |
+| `SEARCH_RERANK_MIN_QUERY_WORDS` | Skip reranking queries with fewer content words than this; default `4`, measured (see `eval/README.md`); `0` reranks everything, which measured *worse* than lexical. No provider request is made for a skipped query, so the gate also cuts spend. |
 
 Remote RPC/Horizon endpoints must use HTTPS. URLs containing credentials,
 queries, or fragments are refused; use an authenticated loopback proxy if a

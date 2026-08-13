@@ -46,7 +46,10 @@ async function main(): Promise<void> {
       pool,
       embeddingClient,
       config.searchRerank.model,
-      config.searchRerank.timeoutMs,
+      {
+        documentTimeoutMs: config.searchRerank.timeoutMs,
+        backfillTimeoutMs: config.searchRerank.backfillTimeoutMs,
+      },
     )
     : undefined;
   const ranker = embeddingClient && config.searchRerank.provider === "openrouter"
@@ -54,7 +57,10 @@ async function main(): Promise<void> {
       pool,
       embeddingClient,
       config.searchRerank.model,
-      config.searchRerank.timeoutMs,
+      {
+        timeoutMs: config.searchRerank.timeoutMs,
+        minQueryWords: config.searchRerank.minQueryWords,
+      },
     )
     : undefined;
   const catalog = createBazaarCatalog(pool, {

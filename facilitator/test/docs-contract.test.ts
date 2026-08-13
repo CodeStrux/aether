@@ -43,7 +43,8 @@ describe("role guide contracts", () => {
     for (const marker of [
       "scripts/dev-stack.sh up", "DATABASE_URL", "STELLAR_TESTNET_CHANNEL_SECRETS",
       "SEARCH_RERANK", "OPENROUTER_API_KEY", "SEARCH_RERANK_MODEL",
-      "SEARCH_RERANK_TIMEOUT_MS", "/health", "/status", "pg_dump", "pg_restore",
+      "SEARCH_RERANK_TIMEOUT_MS", "SEARCH_RERANK_BACKFILL_TIMEOUT_MS",
+      "SEARCH_RERANK_MIN_QUERY_WORDS", "/health", "/status", "pg_dump", "pg_restore",
       "single instance", "resource_embeddings",
     ]) expect(content).toContain(marker);
   });

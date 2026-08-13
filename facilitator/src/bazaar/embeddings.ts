@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { QueryResultRow } from "pg";
 
-import type { Ranker, SearchCandidate } from "./search.js";
+import { contentWords, type Ranker, type SearchCandidate } from "./search.js";
 import type { ListingRow, Queryable } from "./store.js";
 
 const OPENROUTER_EMBEDDINGS_URL = "https://openrouter.ai/api/v1/embeddings";
@@ -182,11 +182,21 @@ export type EmbeddingIndexer = Readonly<{
   indexMany(listings: readonly ListingRow[]): Promise<void>;
 }>;
 
+/**
+ * Two deadlines, because they bound different things: `documentTimeoutMs` is the latency a
+ * catalog write is willing to add for one listing, while `backfillTimeoutMs` bounds a cold
+ * bulk batch that has no user waiting on it.
+ */
+export type EmbeddingDeadlines = Readonly<{
+  documentTimeoutMs: number;
+  backfillTimeoutMs: number;
+}>;
+
 export function createEmbeddingIndexer(
   db: Queryable,
   provider: EmbeddingProvider,
   model: string,
-  timeoutMs: number,
+  deadlines: EmbeddingDeadlines,
 ): EmbeddingIndexer {
   const store = async (listing: ListingRow, contentHash: string, embedding: readonly number[]) => {
     await db.query(
@@ -214,7 +224,7 @@ export function createEmbeddingIndexer(
         [listing.id, model],
       );
       if (cached.rows[0]?.contentHash === contentHash) return;
-      const vectors = await withinDeadline(timeoutMs, (signal) =>
+      const vectors = await withinDeadline(deadlines.documentTimeoutMs, (signal) =>
         provider.embed([embeddingDocument(listing)], signal)
       );
       const embedding = assertVector(vectors[0]);
@@ -236,7 +246,7 @@ export function createEmbeddingIndexer(
       const pending = unique.filter((listing) => byId.get(listing.id) !== embeddingContentHash(listing));
       for (let offset = 0; offset < pending.length; offset += EMBEDDING_BATCH_SIZE) {
         const batch = pending.slice(offset, offset + EMBEDDING_BATCH_SIZE);
-        const vectors = await withinDeadline(timeoutMs, (signal) =>
+        const vectors = await withinDeadline(deadlines.backfillTimeoutMs, (signal) =>
           provider.embed(batch.map(embeddingDocument), signal)
         );
         if (vectors.length !== batch.length) throw new Error("OpenRouter returned an invalid embedding response");
@@ -278,15 +288,29 @@ function cosine(left: readonly number[], right: readonly number[]): number {
   return Math.max(-1, Math.min(1, similarity));
 }
 
+export type EmbeddingRankerOptions = Readonly<{
+  timeoutMs: number;
+  /**
+   * Skip reranking queries with fewer content words than this; `0` reranks everything.
+   * Measured on this corpus, semantic similarity helps long natural-language phrasings and
+   * hurts terse fragments, where the lexical signal is already sharp — see eval/README.md.
+   */
+  minQueryWords?: number;
+}>;
+
 export function createEmbeddingRanker(
   db: Queryable,
   provider: EmbeddingProvider,
   model: string,
-  timeoutMs: number,
+  options: EmbeddingRankerOptions,
 ): Ranker {
+  const { timeoutMs, minQueryWords = 0 } = options;
   return Object.freeze({
     name: `openrouter:${model}`,
     rank(candidates: readonly SearchCandidate[], query: string): Promise<readonly SearchCandidate[]> {
+      if (minQueryWords > 0 && contentWords(query).length < minQueryWords) {
+        return Promise.resolve(candidates);
+      }
       return withinDeadline(timeoutMs, async (signal) => {
         if (candidates.length === 0) return [];
         const window = candidates.slice(0, RERANK_WINDOW);

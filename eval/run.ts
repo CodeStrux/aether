@@ -11,6 +11,7 @@ import {
   parseEvalArgs,
   querySetName,
   resultFilename,
+  type EvalMode,
   type EvalReport,
   type Judgment,
   type MetricSet,
@@ -197,6 +198,7 @@ function gitSha(): string {
 
 async function prepareReranker(pool: EvalPool): Promise<Readonly<{
   ranker: Ranker;
+  mode: EvalMode;
   assertComplete(): void;
 }>> {
   const [{ parseSearchRerankConfig }, embeddings, { createBazaarStore }] = await Promise.all([
@@ -216,7 +218,10 @@ async function prepareReranker(pool: EvalPool): Promise<Readonly<{
     pool as never,
     provider,
     config.model,
-    config.timeoutMs,
+    {
+      documentTimeoutMs: config.timeoutMs,
+      backfillTimeoutMs: config.backfillTimeoutMs,
+    },
   );
   const store = createBazaarStore(pool as never);
   const listings = [];
@@ -232,14 +237,21 @@ async function prepareReranker(pool: EvalPool): Promise<Readonly<{
     pool as never,
     provider,
     config.model,
-    config.timeoutMs,
+    { timeoutMs: config.timeoutMs, minQueryWords: config.minQueryWords },
+  );
+  const { contentWords } = await import("../facilitator/dist/bazaar/search.js");
+  console.log(
+    `rerank: model=${config.model} minQueryWords=${config.minQueryWords} ` +
+      `timeoutMs=${config.timeoutMs} backfillTimeoutMs=${config.backfillTimeoutMs}`,
   );
   let attempted = 0;
   let completed = 0;
+  let gated = 0;
   const ranker: Ranker = {
     name: base.name,
     async rank(candidates, query) {
       attempted += 1;
+      if (config.minQueryWords > 0 && contentWords(query).length < config.minQueryWords) gated += 1;
       const ranked = await base.rank(candidates as never, query);
       completed += 1;
       return ranked;
@@ -247,10 +259,12 @@ async function prepareReranker(pool: EvalPool): Promise<Readonly<{
   };
   return {
     ranker,
+    mode: `openrouter:gate${config.minQueryWords}`,
     assertComplete() {
       if (attempted === 0 || completed !== attempted) {
         throw new Error("Rerank evaluation was incomplete; no rerank metrics were written");
       }
+      console.log(`rerank: ${attempted - gated}/${attempted} queries reranked, ${gated} left lexical`);
     },
   };
 }
@@ -293,7 +307,7 @@ async function main(): Promise<void> {
       resolve(directory, "../ui/metrics-history.json"),
       report,
       querySetName(args.queriesPath),
-      args.rerank ? "openrouter" : "lexical",
+      reranking?.mode ?? "lexical",
     );
     printReport(report);
     if (args.check) {
