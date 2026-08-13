@@ -65,7 +65,12 @@ if [ ! -d "$UPSTREAM/node_modules" ]; then
   (cd "$UPSTREAM" && corepack pnpm install)
 fi
 if [ ! -f "$UPSTREAM/node_modules/.x402f-setup-complete" ]; then
-  (cd "$UPSTREAM" && ./setup.sh)
+  # setup.sh builds every language's components and hard-fails on machines without Go/uv.
+  # The Stellar family is TypeScript-only and its components run via tsx with no build; the
+  # two build-requiring pieces are the workspace SDK dists and the next server. Build exactly
+  # those and tolerate setup.sh's per-component failures elsewhere.
+  (cd "$UPSTREAM/../typescript" && corepack pnpm install && corepack pnpm build)
+  (cd "$UPSTREAM/servers/typescript/http/next" && corepack pnpm build)
   touch "$UPSTREAM/node_modules/.x402f-setup-complete"
 fi
 
